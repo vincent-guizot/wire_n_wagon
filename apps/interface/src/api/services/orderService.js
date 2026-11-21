@@ -26,6 +26,11 @@ export const orderService = {
     return response.data;
   },
 
+  async reportIncident(id, incident) {
+    const response = await api.put(`/orders/${id}/incident`, { incident });
+    return response.data;
+  },
+
   async cancelOrder(id) {
     const response = await api.put(`/orders/${id}/cancel`);
     return response.data;

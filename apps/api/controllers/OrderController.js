@@ -189,6 +189,44 @@ class OrderController {
     }
   }
 
+  static async reportIncident(req, res, next) {
+    try {
+      const { id } = req.params;
+      const { incident } = req.body;
+
+      if (!incident || typeof incident !== 'string' || !incident.trim()) {
+        return res.status(400).json({
+          statusCode: 400,
+          message: 'Laporan kendala rute / insiden wajib diisi'
+        });
+      }
+
+      const order = await Order.findByPk(id);
+      if (!order) {
+        return res.status(404).json({
+          statusCode: 404,
+          message: 'Order not found'
+        });
+      }
+
+      const username = req.user?.username || 'Kurir Lapangan';
+      const incidentEntry = `[Kendala Rute - ${username}]: ${incident.trim()}`;
+      const newIssueNotes = order.issue_notes ? `${order.issue_notes}\n${incidentEntry}` : incidentEntry;
+
+      await order.update({ issue_notes: newIssueNotes });
+
+      const updated = await Order.findByPk(id, { include: orderIncludeOptions });
+
+      return res.status(200).json({
+        statusCode: 200,
+        message: 'Laporan kendala jalanan berhasil dicatat',
+        data: updated
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async cancelOrder(req, res, next) {
     try {
       const { id } = req.params;

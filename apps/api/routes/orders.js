@@ -23,6 +23,9 @@ router.put('/:id/verify-payment', authorizeRoles('admin'), OrderController.verif
 // 15. Record issue/complaint note (Role: admin)
 router.put('/:id/issue', authorizeRoles('admin'), OrderController.addIssue);
 
+// 15b. Report field route incident (Role: courier, admin)
+router.put('/:id/incident', authorizeRoles('courier', 'admin'), OrderController.reportIncident);
+
 // 16. Cancel pending order (Role: client, admin)
 router.put('/:id/cancel', authorizeRoles('client', 'admin'), OrderController.cancelOrder);
 

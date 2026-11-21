@@ -4,7 +4,7 @@ import accService from '../../api/services/accService';
 import StatusBadge, { ProgressStepper } from '../../components/StatusBadge';
 import WaybillModal from '../../components/WaybillModal';
 import { formatDate } from '../../helpers/formatters';
-import { Truck, CheckCircle, Image, RotateCcw, Search, Printer, AlertTriangle } from 'lucide-react';
+import { Truck, CheckCircle, Image, RotateCcw, Search, Printer, AlertTriangle, PenTool, X } from 'lucide-react';
 
 export default function CourierDashboard() {
   const [orders, setOrders] = useState([]);
@@ -18,6 +18,17 @@ export default function CourierDashboard() {
   const [activeProofOrder, setActiveProofOrder] = useState(null);
   const [courierProofUrl, setCourierProofUrl] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Digital Signature Pad state
+  const canvasRef = React.useRef(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [hasSigned, setHasSigned] = useState(false);
+
+  // Field Incident Report Modal state
+  const [activeIncidentOrder, setActiveIncidentOrder] = useState(null);
+  const [incidentCategory, setIncidentCategory] = useState('Kerusakan Armada / As Roda Patah');
+  const [incidentDetail, setIncidentDetail] = useState('');
+  const [isSubmittingIncident, setIsSubmittingIncident] = useState(false);
 
   // Waybill Preview Modal state
   const [viewingWaybill, setViewingWaybill] = useState(null);
@@ -37,6 +48,95 @@ export default function CourierDashboard() {
   useEffect(() => {
     fetchAssignedOrders();
   }, []);
+
+  const startDrawing = (e) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const rect = canvas.getBoundingClientRect();
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#2b1809';
+    ctx.beginPath();
+    ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+    setIsDrawing(true);
+    setHasSigned(true);
+  };
+
+  const draw = (e) => {
+    if (!isDrawing) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const rect = canvas.getBoundingClientRect();
+    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+    ctx.stroke();
+  };
+
+  const stopDrawing = () => {
+    setIsDrawing(false);
+  };
+
+  const startDrawingTouch = (e) => {
+    e.preventDefault();
+    const touch = e.touches[0];
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const rect = canvas.getBoundingClientRect();
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#2b1809';
+    ctx.beginPath();
+    ctx.moveTo(touch.clientX - rect.left, touch.clientY - rect.top);
+    setIsDrawing(true);
+    setHasSigned(true);
+  };
+
+  const drawTouch = (e) => {
+    e.preventDefault();
+    if (!isDrawing) return;
+    const touch = e.touches[0];
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const rect = canvas.getBoundingClientRect();
+    ctx.lineTo(touch.clientX - rect.left, touch.clientY - rect.top);
+    ctx.stroke();
+  };
+
+  const clearSignature = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    setHasSigned(false);
+  };
+
+  const handleSubmitIncident = async (e) => {
+    e.preventDefault();
+    if (!activeIncidentOrder) return;
+    if (!incidentDetail.trim()) {
+      alert('Tuliskan rincian kendala jalanan terlebih dahulu!');
+      return;
+    }
+    setError('');
+    setSuccess('');
+    setIsSubmittingIncident(true);
+
+    try {
+      const fullMessage = `[Kategori: ${incidentCategory}] ${incidentDetail.trim()}`;
+      await orderService.reportIncident(activeIncidentOrder.id, fullMessage);
+      setSuccess('Warta kendala jalanan berhasil dicatat & dikirim ke Stasiun!');
+      setActiveIncidentOrder(null);
+      setIncidentDetail('');
+      fetchAssignedOrders();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Gagal melaporkan kendala rute');
+    } finally {
+      setIsSubmittingIncident(false);
+    }
+  };
 
   const handleSubmitCourierAcc = async (e) => {
     e.preventDefault();
@@ -239,6 +339,21 @@ export default function CourierDashboard() {
                   </div>
 
                   <div className="flex items-center gap-2">
+                    {['Vehicle_Assigned', 'On_Delivery'].includes(order.status) && (
+                      <button
+                        onClick={() => {
+                          setActiveIncidentOrder(order);
+                          setIncidentCategory('Kerusakan Armada / As Roda Patah');
+                          setIncidentDetail('');
+                        }}
+                        className="px-3 py-2 bg-white hover:bg-[#fff5f5] text-[#8c1d18] text-xs font-bold rounded border border-[#f7a29e] shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                        title="Laporkan Kendala atau Hambatan di Jalan"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5 text-[#dc2626]" />
+                        <span>Laporkan Kendala</span>
+                      </button>
+                    )}
+
                     <button
                       onClick={() => setViewingWaybill(order)}
                       className="px-3.5 py-2 bg-white hover:bg-stone-100 text-stone-700 text-xs font-bold rounded border border-stone-300 shadow-2xs flex items-center gap-1.5 cursor-pointer"
@@ -253,6 +368,7 @@ export default function CourierDashboard() {
                         onClick={() => {
                           setActiveProofOrder(order);
                           setCourierProofUrl('');
+                          setTimeout(() => clearSignature(), 100);
                         }}
                         className="px-4 py-2 bg-gradient-to-b from-[#873e16] to-[#59260a] text-[#fff0cf] font-heading font-bold text-xs uppercase tracking-wider rounded border border-[#caa455] shadow flex items-center gap-1.5 transition cursor-pointer"
                       >
@@ -310,6 +426,46 @@ export default function CourierDashboard() {
                 </p>
               </div>
 
+              {/* Digital Signature Pad */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-bold text-[#4d3a24] uppercase tracking-wider font-mono flex items-center gap-1">
+                    <PenTool className="w-3.5 h-3.5 text-[#853c12]" />
+                    <span>Tanda Tangan Digital Penerima / Kurir</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={clearSignature}
+                    className="text-[10px] text-[#853c12] hover:underline font-mono cursor-pointer"
+                  >
+                    Hapus Goresan
+                  </button>
+                </div>
+                <div className="border-2 border-dashed border-[#caa455] rounded bg-[#fffefc] p-1 shadow-inner relative">
+                  <canvas
+                    ref={canvasRef}
+                    width={380}
+                    height={100}
+                    onMouseDown={startDrawing}
+                    onMouseMove={draw}
+                    onMouseUp={stopDrawing}
+                    onMouseLeave={stopDrawing}
+                    onTouchStart={startDrawingTouch}
+                    onTouchMove={drawTouch}
+                    onTouchEnd={stopDrawing}
+                    className="w-full h-24 touch-none cursor-crosshair bg-transparent"
+                  />
+                  {!hasSigned && (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-stone-300 text-xs italic font-serif">
+                      Bubuhkan tanda tangan di sini...
+                    </div>
+                  )}
+                </div>
+                <p className="text-[10px] text-[#735e46] mt-1 italic font-serif">
+                  Goreskan tanda tangan langsung pada area perkamen di atas dengan kursor mouse atau sentuhan jari.
+                </p>
+              </div>
+
               <div className="flex justify-end gap-2 pt-2 border-t border-[#d8caba]">
                 <button
                   type="button"
@@ -324,6 +480,91 @@ export default function CourierDashboard() {
                   className="px-4 py-2 text-xs font-heading font-bold uppercase tracking-wider bg-gradient-to-b from-[#873e16] to-[#59260a] text-[#fff0cf] rounded border border-[#caa455] shadow transition cursor-pointer disabled:opacity-60"
                 >
                   {isSubmitting ? 'Submitting...' : 'Submit ACC Pengiriman'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Field Route Incident Report Modal */}
+      {activeIncidentOrder && (
+        <div className="fixed inset-0 bg-[#0e1612]/75 backdrop-blur-2xs flex items-center justify-center p-4 z-50">
+          <div
+            className="bg-[#fdfbf6] border-4 border-[#8c1d18] rounded-lg max-w-md w-full p-6 sm:p-7 shadow-2xl space-y-4"
+            style={{
+              backgroundImage: `url('/parchment-paper.png')`,
+              backgroundSize: 'cover'
+            }}
+          >
+            <div className="border-b border-[#e5dcce] pb-3 flex items-start justify-between">
+              <div>
+                <div className="flex items-center gap-2 text-[#8c1d18]">
+                  <AlertTriangle className="w-5 h-5 text-[#dc2626]" />
+                  <h3 className="text-lg font-heading font-bold uppercase tracking-wide">
+                    LAPORAN KENDALA RUTE JALAN
+                  </h3>
+                </div>
+                <p className="text-xs text-[#735e46] font-mono mt-0.5">
+                  Waybill: <strong className="text-[#853c12]">{activeIncidentOrder.receipt_number}</strong>
+                </p>
+              </div>
+              <button
+                onClick={() => setActiveIncidentOrder(null)}
+                className="text-stone-400 hover:text-stone-700 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitIncident} className="space-y-4">
+              <div>
+                <label className="block text-[11px] font-bold text-[#4d3a24] uppercase tracking-wider mb-1 font-mono">
+                  KATEGORI KENDALA / HAMBATAN:
+                </label>
+                <select
+                  value={incidentCategory}
+                  onChange={(e) => setIncidentCategory(e.target.value)}
+                  className="w-full px-3 py-2 bg-white border border-[#c5b597] rounded text-xs text-[#241c14] font-serif shadow-inner"
+                >
+                  <option value="Kerusakan Armada / As Roda Patah">Kerusakan Armada / As Roda Patah</option>
+                  <option value="Jembatan / Rute Terputus Banjir">Jembatan / Rute Terputus Banjir</option>
+                  <option value="Kondisi Cuaca Ekstrem / Badai Tropis">Kondisi Cuaca Ekstrem / Badai Tropis</option>
+                  <option value="Penerima Belum Berada di Tempat">Penerima Belum Berada di Tempat</option>
+                  <option value="Kemasan Rusak Terguncang di Jalan">Kemasan Rusak Terguncang di Jalan</option>
+                  <option value="Kendala Lainnya">Kendala Lainnya</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#4d3a24] uppercase tracking-wider mb-1 font-mono">
+                  RINCIAN WARTA KENDALA KURIR:
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={incidentDetail}
+                  onChange={(e) => setIncidentDetail(e.target.value)}
+                  placeholder="Deskripsikan situasi di lapangan dan tindakan sementara yang diambil..."
+                  className="w-full px-3 py-2 bg-white border border-[#c5b597] rounded text-xs text-[#241c14] font-serif shadow-inner focus:ring-1 focus:ring-[#8c1d18]"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#e5dcce]">
+                <button
+                  type="button"
+                  onClick={() => setActiveIncidentOrder(null)}
+                  className="px-4 py-2 text-xs font-semibold text-[#4d3a24] bg-[#ebdcc4] hover:bg-[#decbb1] rounded border border-[#caa455] cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingIncident}
+                  className="px-4 py-2 text-xs font-heading font-bold uppercase tracking-wider bg-[#8c1d18] hover:bg-[#a8231e] text-white rounded border border-[#f7a29e] shadow transition cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 text-[#ffdcd9]" />
+                  <span>{isSubmittingIncident ? 'Mengirim...' : 'Kirim Warta Kendala'}</span>
                 </button>
               </div>
             </form>
