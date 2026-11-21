@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../app/context/AuthContext';
 import orderService from '../api/services/orderService';
+import vehicleService from '../api/services/vehicleService';
 import StatusBadge, { ProgressStepper } from '../components/StatusBadge';
 import WaybillModal from '../components/WaybillModal';
 import { formatCurrency, formatDate } from '../helpers/formatters';
@@ -35,6 +36,30 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [viewingWaybill, setViewingWaybill] = useState(null);
+
+  // Live database vehicles from Vehicles table
+  const [dbVehicles, setDbVehicles] = useState([]);
+
+  useEffect(() => {
+    vehicleService
+      .getVehicles()
+      .then((res) => {
+        if (Array.isArray(res.data) && res.data.length > 0) {
+          setDbVehicles(res.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const getVehicleIcon = (v) => {
+    const lower = (v.name || '').toLowerCase();
+    if (lower.includes('bicycle') || lower.includes('sepeda')) return Navigation;
+    if (lower.includes('horse') || lower.includes('kuda') || lower.includes('cart')) return Truck;
+    if (lower.includes('wagon') || lower.includes('truk')) return Package;
+    if (lower.includes('locomotive') || lower.includes('kereta')) return Award;
+    if (lower.includes('boat') || lower.includes('kapal')) return Anchor;
+    return Truck;
+  };
 
   const handleTrack = async (e) => {
     e.preventDefault();
@@ -366,17 +391,32 @@ export default function Home() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {fleets.map((fleet, index) => {
-            const IconComp = fleet.icon;
+          {(dbVehicles.length > 0 ? dbVehicles : fleets).map((fleet, index) => {
+            const IconComp = fleet.icon || getVehicleIcon(fleet);
+            const capacityDisplay = fleet.capacity_kg ? `${fleet.capacity_kg.toLocaleString('id-ID')} kg` : fleet.capacity;
+            const costDisplay = fleet.cost_per_km !== undefined ? `Rp ${fleet.cost_per_km} / km` : fleet.cost;
+            const descDisplay = fleet.desc || `Armada stasiun berdaya muat ${capacityDisplay} untuk trayek ${fleet.type}.`;
+
             return (
               <div
-                key={index}
+                key={fleet.id || index}
                 className="bg-[#fdfbf7] border-2 border-[#cfc1a5] p-6 rounded-lg shadow-sm hover:shadow-md transition flex flex-col justify-between"
                 style={{ backgroundImage: `url('/parchment-paper.png')`, backgroundSize: 'cover' }}
               >
                 <div>
-                  <div className="w-12 h-12 rounded bg-[#0e221b] border border-[#caa455] text-[#ecd89f] flex items-center justify-center mb-4 shadow">
-                    <IconComp className="w-6 h-6" />
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="w-12 h-12 rounded bg-[#0e221b] border border-[#caa455] text-[#ecd89f] flex items-center justify-center shadow">
+                      <IconComp className="w-6 h-6" />
+                    </div>
+                    {fleet.is_available !== undefined && (
+                      <span className={`px-2.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase border ${
+                        fleet.is_available
+                          ? 'bg-[#e6f8ee] text-[#136336] border-[#86efac]'
+                          : 'bg-[#fee2e2] text-[#991b1b] border-[#fca5a5]'
+                      }`}>
+                        {fleet.is_available ? '✓ Siap Operasi' : '🔧 Dalam Bengkel'}
+                      </span>
+                    )}
                   </div>
                   <h3 className="font-heading font-bold text-base text-[#1a140d] mb-1">
                     {fleet.name}
@@ -385,18 +425,18 @@ export default function Home() {
                     Teritori: {fleet.type}
                   </div>
                   <p className="text-xs text-[#52412e] leading-relaxed mb-4">
-                    {fleet.desc}
+                    {descDisplay}
                   </p>
                 </div>
 
                 <div className="pt-3 border-t border-[#dfd4bf] flex items-center justify-between text-xs font-mono">
                   <div>
                     <span className="text-[#735e46] block text-[10px]">KAPASITAS:</span>
-                    <strong className="text-[#136336]">{fleet.capacity}</strong>
+                    <strong className="text-[#136336]">{capacityDisplay}</strong>
                   </div>
                   <div className="text-right">
                     <span className="text-[#735e46] block text-[10px]">BIAYA DASAR:</span>
-                    <strong className="text-[#784315]">{fleet.cost}</strong>
+                    <strong className="text-[#784315]">{costDisplay}</strong>
                   </div>
                 </div>
               </div>

@@ -3,10 +3,10 @@ const router = express.Router();
 const VehicleController = require('../controllers/VehicleController');
 const { authenticateJWT, authorizeRoles } = require('../middlewares/auth');
 
-router.use(authenticateJWT);
-
-// 7. Get vehicle list (All authenticated roles)
+// 7. Get vehicle list (Public & Authenticated roles)
 router.get('/', VehicleController.getAllVehicles);
+
+router.use(authenticateJWT);
 
 // 8. Add new vehicle (Role: manager, owner)
 router.post('/', authorizeRoles('manager', 'owner'), VehicleController.createVehicle);
