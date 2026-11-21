@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import orderService from '../../api/services/orderService';
 import accService from '../../api/services/accService';
 import StatusBadge, { ProgressStepper } from '../../components/StatusBadge';
+import WaybillModal from '../../components/WaybillModal';
 import { formatDate } from '../../helpers/formatters';
 import { ROUTE_TYPES } from '../../constants';
 import {
@@ -11,7 +12,10 @@ import {
   RotateCcw,
   Compass,
   Image,
-  ArrowRight
+  ArrowRight,
+  Printer,
+  Search,
+  FileText
 } from 'lucide-react';
 
 export default function ClientDashboard() {
@@ -19,6 +23,8 @@ export default function ClientDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterStatus, setFilterStatus] = useState('ALL');
 
   // New Order Form state
   const [origin, setOrigin] = useState('');
@@ -32,6 +38,9 @@ export default function ClientDashboard() {
   const [activeProofOrder, setActiveProofOrder] = useState(null);
   const [clientProofUrl, setClientProofUrl] = useState('');
   const [isSubmittingProof, setIsSubmittingProof] = useState(false);
+
+  // Waybill Printout Modal state
+  const [viewingWaybill, setViewingWaybill] = useState(null);
 
   const fetchOrders = async () => {
     try {
@@ -111,6 +120,16 @@ export default function ClientDashboard() {
       setIsSubmittingProof(false);
     }
   };
+
+  const filteredOrders = orders.filter((o) => {
+    const matchesFilter = filterStatus === 'ALL' || o.status === filterStatus;
+    const matchesSearch =
+      o.receipt_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      o.item_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      o.origin.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      o.destination.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesFilter && matchesSearch;
+  });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 font-serif">
@@ -276,22 +295,54 @@ export default function ClientDashboard() {
 
             {/* Parchment Content Body */}
             <div
-              className="border-x-2 border-b-2 border-[#cfc1a5] bg-[#fbf9f4] p-5 sm:p-6 space-y-6 rounded-b-lg min-h-[420px]"
+              className="border-x-2 border-b-2 border-[#cfc1a5] bg-[#fbf9f4] p-5 sm:p-6 space-y-5 rounded-b-lg min-h-[420px]"
               style={{
                 backgroundImage: `url('/parchment-paper.png')`,
                 backgroundSize: 'cover'
               }}
             >
+              {/* Search & Filter Bar */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pb-3 border-b border-[#dfd4bf]">
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#85735c]" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari nomor resi / barang..."
+                    className="w-full pl-8 pr-3 py-1.5 bg-white/90 border border-[#c5b597] rounded text-xs text-[#241c14] focus:ring-1 focus:ring-[#853c12] font-serif shadow-inner"
+                  />
+                </div>
+                <div className="flex items-center gap-1 overflow-x-auto text-[11px] font-mono">
+                  {['ALL', 'Pending', 'On_Delivery', 'Completed', 'Cancelled'].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setFilterStatus(st)}
+                      className={`px-2.5 py-1 rounded border transition cursor-pointer whitespace-nowrap ${
+                        filterStatus === st
+                          ? 'bg-[#784315] text-[#fff0cf] border-[#59260a] font-bold shadow-xs'
+                          : 'bg-white/80 text-[#735e46] border-[#cfc1a5] hover:bg-white'
+                      }`}
+                    >
+                      {st === 'ALL' ? 'Semua' : st.replace('_', ' ')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {loading ? (
                 <div className="p-12 text-center text-[#735e46] font-mono text-sm">
                   Reading Telegraph Records...
                 </div>
-              ) : orders.length === 0 ? (
+              ) : filteredOrders.length === 0 ? (
                 <div className="p-12 text-center text-[#735e46] font-serif italic border-2 border-dashed border-[#cfc1a5] rounded-md">
-                  No expeditions currently in the active ledger. Use the dispatch form on the left to register cargo.
+                  {orders.length === 0
+                    ? 'No expeditions currently in the active ledger. Use the dispatch form on the left to register cargo.'
+                    : 'Tidak ada pesanan yang sesuai dengan filter atau kata kunci pencarian.'}
                 </div>
               ) : (
-                orders.map((order) => (
+                filteredOrders.map((order) => (
                   <div
                     key={order.id}
                     className="p-5 bg-[#ffffff]/90 border-2 border-[#d5c7ad] rounded-md shadow-xs space-y-4 hover:border-[#b58c42] transition"
@@ -368,6 +419,15 @@ export default function ClientDashboard() {
                       </div>
 
                       <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setViewingWaybill(order)}
+                          className="px-3 py-1.5 text-xs text-[#784315] hover:bg-[#fff7ea] border border-[#cca663] rounded font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                          title="Cetak Surat Jalan / Manifest Resmi"
+                        >
+                          <Printer className="w-3.5 h-3.5 text-[#853c12]" />
+                          <span>Surat Jalan</span>
+                        </button>
+
                         {order.status === 'Pending' && (
                           <button
                             onClick={() => handleCancelOrder(order.id)}
@@ -460,6 +520,11 @@ export default function ClientDashboard() {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Waybill Printout Modal */}
+      {viewingWaybill && (
+        <WaybillModal order={viewingWaybill} onClose={() => setViewingWaybill(null)} />
       )}
     </div>
   );

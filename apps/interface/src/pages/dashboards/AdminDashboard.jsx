@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import orderService from '../../api/services/orderService';
 import StatusBadge from '../../components/StatusBadge';
+import WaybillModal from '../../components/WaybillModal';
+import ReceiptModal from '../../components/ReceiptModal';
 import { formatDate } from '../../helpers/formatters';
-import { CheckCircle, FileText, Search, RotateCcw, Shield } from 'lucide-react';
+import { CheckCircle, FileText, Search, RotateCcw, Shield, Printer, Receipt } from 'lucide-react';
 
 export default function AdminDashboard() {
   const [orders, setOrders] = useState([]);
@@ -16,6 +18,10 @@ export default function AdminDashboard() {
   const [activeIssueOrder, setActiveIssueOrder] = useState(null);
   const [issueNotes, setIssueNotes] = useState('');
   const [isSubmittingIssue, setIsSubmittingIssue] = useState(false);
+
+  // Printout Modals state
+  const [viewingWaybill, setViewingWaybill] = useState(null);
+  const [viewingReceipt, setViewingReceipt] = useState(null);
 
   const fetchAllOrders = async () => {
     try {
@@ -237,6 +243,26 @@ export default function AdminDashboard() {
                     </td>
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => setViewingWaybill(order)}
+                          className="px-2 py-1 bg-white hover:bg-stone-100 text-stone-700 rounded text-[11px] font-bold flex items-center gap-1 border border-stone-300 transition cursor-pointer shadow-2xs"
+                          title="Lihat / Cetak Surat Jalan Manifest"
+                        >
+                          <Printer className="w-3.5 h-3.5 text-stone-600" />
+                          <span>Surat Jalan</span>
+                        </button>
+
+                        {order.is_paid && (
+                          <button
+                            onClick={() => setViewingReceipt(order)}
+                            className="px-2 py-1 bg-[#fff8ea] hover:bg-[#faebd0] text-[#784315] rounded text-[11px] font-bold flex items-center gap-1 border border-[#cca663] transition cursor-pointer shadow-2xs"
+                            title="Cetak Kuitansi Pelunasan Kasir"
+                          >
+                            <Receipt className="w-3.5 h-3.5 text-[#853c12]" />
+                            <span>Kuitansi</span>
+                          </button>
+                        )}
+
                         {order.status === 'Pending' && !order.is_paid && (
                           <button
                             onClick={() => handleVerifyPayment(order.id)}
@@ -326,6 +352,16 @@ export default function AdminDashboard() {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Waybill Printout Modal */}
+      {viewingWaybill && (
+        <WaybillModal order={viewingWaybill} onClose={() => setViewingWaybill(null)} />
+      )}
+
+      {/* Cashier Payment Receipt Modal */}
+      {viewingReceipt && (
+        <ReceiptModal order={viewingReceipt} onClose={() => setViewingReceipt(null)} />
       )}
     </div>
   );

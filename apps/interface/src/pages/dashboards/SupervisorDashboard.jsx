@@ -3,7 +3,18 @@ import orderService from '../../api/services/orderService';
 import userService from '../../api/services/userService';
 import accService from '../../api/services/accService';
 import StatusBadge from '../../components/StatusBadge';
-import { UserCheck, CheckSquare, Eye, Truck, CheckCircle, RotateCcw } from 'lucide-react';
+import WaybillModal from '../../components/WaybillModal';
+import {
+  UserCheck,
+  CheckSquare,
+  Eye,
+  Truck,
+  CheckCircle,
+  RotateCcw,
+  AlertTriangle,
+  Printer,
+  XCircle
+} from 'lucide-react';
 
 export default function SupervisorDashboard() {
   const [orders, setOrders] = useState([]);
@@ -18,6 +29,15 @@ export default function SupervisorDashboard() {
   // Inspection modal state for Waiting_Verification side-by-side view
   const [inspectingOrder, setInspectingOrder] = useState(null);
   const [isVerifying, setIsVerifying] = useState(false);
+
+  // Rejection & revision state
+  const [showRejectForm, setShowRejectForm] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectTarget, setRejectTarget] = useState('both');
+  const [isRejecting, setIsRejecting] = useState(false);
+
+  // Waybill preview modal state
+  const [viewingWaybill, setViewingWaybill] = useState(null);
 
   const fetchData = async () => {
     try {
@@ -70,6 +90,31 @@ export default function SupervisorDashboard() {
       setError(err.response?.data?.message || 'Failed to verify dual-proof');
     } finally {
       setIsVerifying(false);
+    }
+  };
+
+  const handleSupervisorReject = async (orderId) => {
+    if (!rejectReason.trim()) {
+      alert('Tuliskan alasan penolakan / catatan revisi terlebih dahulu!');
+      return;
+    }
+    setError('');
+    setSuccess('');
+    setIsRejecting(true);
+    try {
+      const res = await accService.supervisorRejectAcc(orderId, {
+        reason: rejectReason.trim(),
+        target: rejectTarget
+      });
+      setSuccess(res.message || 'Verifikasi ditolak. Status kargo dikembalikan ke On_Delivery untuk revisi bukti.');
+      setInspectingOrder(null);
+      setShowRejectForm(false);
+      setRejectReason('');
+      fetchData();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Gagal menolak verifikasi');
+    } finally {
+      setIsRejecting(false);
     }
   };
 
@@ -153,13 +198,27 @@ export default function SupervisorDashboard() {
                     <div><strong>Klien:</strong> {order.client?.username}</div>
                   </div>
 
-                  <button
-                    onClick={() => setInspectingOrder(order)}
-                    className="w-full py-2 bg-gradient-to-b from-[#873e16] to-[#59260a] text-[#fff0cf] text-xs font-heading font-bold uppercase tracking-wider rounded border border-[#caa455] shadow flex items-center justify-center gap-2 transition cursor-pointer"
-                  >
-                    <Eye className="w-4 h-4 text-[#ffd885]" />
-                    Review Dual Proof Side-by-Side & ACC
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setViewingWaybill(order)}
+                      className="px-3 py-2 bg-white hover:bg-stone-100 text-stone-700 text-xs font-bold rounded border border-stone-300 shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                      title="Lihat Dokumen Surat Jalan Manifest"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-stone-600" />
+                      <span>Surat Jalan</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setInspectingOrder(order);
+                        setShowRejectForm(false);
+                        setRejectReason('');
+                      }}
+                      className="flex-1 py-2 bg-gradient-to-b from-[#873e16] to-[#59260a] text-[#fff0cf] text-xs font-heading font-bold uppercase tracking-wider rounded border border-[#caa455] shadow flex items-center justify-center gap-2 transition cursor-pointer"
+                    >
+                      <Eye className="w-4 h-4 text-[#ffd885]" />
+                      Review Dual Proof & ACC
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -320,32 +379,106 @@ export default function SupervisorDashboard() {
               </div>
             </div>
 
-            {/* Bottom bar */}
-            <div className="p-4 bg-[#fbf5e6] rounded border border-[#cca663] flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="text-xs text-[#593d1f]">
-                Dengan menekan ACC Verifikasi Lapangan, status pesanan beralih menjadi <strong>Verified</strong>.
-              </div>
+            {/* Rejection Form Box (Expandable) */}
+            {showRejectForm ? (
+              <div className="p-4 bg-[#fdf2f2] rounded border-2 border-[#dc2626] space-y-3">
+                <div className="flex items-center gap-2 text-[#8c1d18] font-heading font-bold text-xs uppercase tracking-wide">
+                  <AlertTriangle className="w-4 h-4 text-[#dc2626]" />
+                  <span>INSTRUKSI PENOLAKAN & PERMINTAAN REVISI BUKTI LAPANGAN</span>
+                </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setInspectingOrder(null)}
-                  className="px-4 py-2 text-xs font-semibold text-[#4d3a24] bg-[#ebdcc4] hover:bg-[#decbb1] rounded border border-[#caa455] cursor-pointer"
-                >
-                  Kembali
-                </button>
-                <button
-                  onClick={() => handleSupervisorVerify(inspectingOrder.id)}
-                  disabled={isVerifying}
-                  className="px-5 py-2 bg-gradient-to-b from-[#136336] to-[#0c4023] text-white text-xs font-heading font-bold uppercase tracking-wider rounded border border-[#caa455] shadow flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
-                >
-                  <CheckCircle className="w-4 h-4 text-[#a7f3d0]" />
-                  {isVerifying ? 'Verifying...' : 'ACC Verifikasi Lapangan'}
-                </button>
+                <div>
+                  <label className="block text-[11px] font-mono font-bold text-stone-800 uppercase mb-1">
+                    ALASAN PENOLAKAN INSPEKSI (WAJIB):
+                  </label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value)}
+                    placeholder="Contoh: Foto bukti kurir buram, segel timbangan peti tidak terlihat jelas. Harap unggah ulang foto fisik barang."
+                    className="w-full px-3 py-2 bg-white border border-[#c5b597] rounded text-xs text-stone-900 focus:ring-1 focus:ring-[#8c1d18] font-serif shadow-inner"
+                  />
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-xs font-mono">
+                    <span className="text-stone-700 font-bold">PIHAK YANG PERLU UNGGAH ULANG:</span>
+                    <select
+                      value={rejectTarget}
+                      onChange={(e) => setRejectTarget(e.target.value)}
+                      className="px-2.5 py-1 bg-white border border-[#c5b597] rounded text-xs text-stone-800 font-mono shadow-2xs"
+                    >
+                      <option value="both">Keduanya (Kurir & Klien)</option>
+                      <option value="courier">Hanya Kurir Lapangan</option>
+                      <option value="client">Hanya Klien (Saudagar)</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-2 self-end sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => setShowRejectForm(false)}
+                      className="px-3.5 py-1.5 bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-semibold rounded border border-stone-400 cursor-pointer"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSupervisorReject(inspectingOrder.id)}
+                      disabled={isRejecting}
+                      className="px-4 py-1.5 bg-[#8c1d18] hover:bg-[#a8231e] text-white text-xs font-heading font-bold uppercase tracking-wider rounded border border-[#f7a29e] shadow flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      <XCircle className="w-3.5 h-3.5 text-[#ffdcd9]" />
+                      {isRejecting ? 'Memproses...' : 'Konfirmasi Tolak & Minta Revisi'}
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
+            ) : (
+              /* Bottom bar */
+              <div className="p-4 bg-[#fbf5e6] rounded border border-[#cca663] flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="text-xs text-[#593d1f]">
+                  Periksa kedua bukti foto. Jika valid, klik ACC Verifikasi. Jika tidak memenuhi standar, tolak untuk meminta unggah ulang.
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setViewingWaybill(inspectingOrder)}
+                    className="px-3.5 py-2 text-xs font-semibold text-[#784315] bg-white hover:bg-[#fff9ed] rounded border border-[#caa455] flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                    title="Lihat Surat Jalan Manifest"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-[#853c12]" />
+                    <span>Surat Jalan</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowRejectForm(true)}
+                    className="px-4 py-2 text-xs font-heading font-bold uppercase tracking-wider text-[#8c1d18] bg-[#fdeeed] hover:bg-[#fbdad8] rounded border border-[#f7a29e] flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                  >
+                    <XCircle className="w-3.5 h-3.5 text-[#8c1d18]" />
+                    <span>Tolak & Revisi</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSupervisorVerify(inspectingOrder.id)}
+                    disabled={isVerifying}
+                    className="px-5 py-2 bg-gradient-to-b from-[#136336] to-[#0c4023] text-white text-xs font-heading font-bold uppercase tracking-wider rounded border border-[#caa455] shadow flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
+                  >
+                    <CheckCircle className="w-4 h-4 text-[#a7f3d0]" />
+                    {isVerifying ? 'Verifying...' : 'ACC Verifikasi Lapangan'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
+      )}
+
+      {/* Waybill Printout Modal */}
+      {viewingWaybill && (
+        <WaybillModal order={viewingWaybill} onClose={() => setViewingWaybill(null)} />
       )}
     </div>
   );

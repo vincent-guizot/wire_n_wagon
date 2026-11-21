@@ -2,19 +2,25 @@ import React, { useState, useEffect } from 'react';
 import orderService from '../../api/services/orderService';
 import accService from '../../api/services/accService';
 import StatusBadge, { ProgressStepper } from '../../components/StatusBadge';
+import WaybillModal from '../../components/WaybillModal';
 import { formatDate } from '../../helpers/formatters';
-import { Truck, CheckCircle, Image, RotateCcw } from 'lucide-react';
+import { Truck, CheckCircle, Image, RotateCcw, Search, Printer, AlertTriangle } from 'lucide-react';
 
 export default function CourierDashboard() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterStatus, setFilterStatus] = useState('ALL');
 
   // Proof Modal state
   const [activeProofOrder, setActiveProofOrder] = useState(null);
   const [courierProofUrl, setCourierProofUrl] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Waybill Preview Modal state
+  const [viewingWaybill, setViewingWaybill] = useState(null);
 
   const fetchAssignedOrders = async () => {
     try {
@@ -53,6 +59,16 @@ export default function CourierDashboard() {
       setIsSubmitting(false);
     }
   };
+
+  const filteredOrders = orders.filter((o) => {
+    const matchesFilter = filterStatus === 'ALL' || o.status === filterStatus;
+    const matchesSearch =
+      o.receipt_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      o.item_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      o.origin.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      o.destination.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesFilter && matchesSearch;
+  });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 font-serif">
@@ -104,22 +120,54 @@ export default function CourierDashboard() {
         </div>
 
         <div
-          className="border-x-2 border-b-2 border-[#cfc1a5] bg-[#fbf9f4] p-5 sm:p-6 space-y-6 rounded-b-lg min-h-[400px]"
+          className="border-x-2 border-b-2 border-[#cfc1a5] bg-[#fbf9f4] p-5 sm:p-6 space-y-5 rounded-b-lg min-h-[400px]"
           style={{
             backgroundImage: `url('/parchment-paper.png')`,
             backgroundSize: 'cover'
           }}
         >
+          {/* Search & Filter Bar */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pb-3 border-b border-[#dfd4bf]">
+            <div className="relative flex-1">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#85735c]" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari resi / nama barang / stasiun..."
+                className="w-full pl-8 pr-3 py-1.5 bg-white/90 border border-[#c5b597] rounded text-xs text-[#241c14] focus:ring-1 focus:ring-[#853c12] font-serif shadow-inner"
+              />
+            </div>
+            <div className="flex items-center gap-1 overflow-x-auto text-[11px] font-mono">
+              {['ALL', 'On_Delivery', 'Waiting_Verification', 'Verified', 'Completed'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setFilterStatus(st)}
+                  className={`px-2.5 py-1 rounded border transition cursor-pointer whitespace-nowrap ${
+                    filterStatus === st
+                      ? 'bg-[#784315] text-[#fff0cf] border-[#59260a] font-bold shadow-xs'
+                      : 'bg-white/80 text-[#735e46] border-[#cfc1a5] hover:bg-white'
+                  }`}
+                >
+                  {st === 'ALL' ? 'Semua' : st.replace('_', ' ')}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {loading ? (
             <div className="p-12 text-center text-[#735e46] font-mono text-sm">
               Retrieving Courier Route Roster...
             </div>
-          ) : orders.length === 0 ? (
+          ) : filteredOrders.length === 0 ? (
             <div className="p-12 text-center text-[#735e46] font-serif italic border-2 border-dashed border-[#cfc1a5] rounded-md">
-              No expeditions currently assigned to your route roster. Check back after Supervisor dispatch.
+              {orders.length === 0
+                ? 'No expeditions currently assigned to your route roster. Check back after Supervisor dispatch.'
+                : 'Tidak ada tugas yang sesuai dengan filter atau kata kunci pencarian.'}
             </div>
           ) : (
-            orders.map((order) => (
+            filteredOrders.map((order) => (
               <div
                 key={order.id}
                 className="p-5 bg-white/95 border-2 border-[#d5c7ad] rounded-md shadow-xs space-y-4 hover:border-[#b58c42] transition"
@@ -158,6 +206,17 @@ export default function CourierDashboard() {
                   </div>
                 </div>
 
+                {/* Station Incident Notes / Revision Instruction */}
+                {order.issue_notes && (
+                  <div className="p-3 bg-[#fff8e7] border-l-4 border-[#d98214] rounded-r text-xs text-[#784315] font-serif flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-[#d98214] shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="font-heading uppercase block text-[11px] text-[#853c12]">Catatan Stasiun / Instruksi Revisi:</strong>
+                      <span className="whitespace-pre-line">{order.issue_notes}</span>
+                    </div>
+                  </div>
+                )}
+
                 {/* Dual Verification State Bar */}
                 <div className="p-3 bg-[#fffcf5] rounded border border-[#cca663] flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-4 font-mono">
@@ -179,18 +238,29 @@ export default function CourierDashboard() {
                     </span>
                   </div>
 
-                  {order.status === 'On_Delivery' && !order.is_courier_acc && (
+                  <div className="flex items-center gap-2">
                     <button
-                      onClick={() => {
-                        setActiveProofOrder(order);
-                        setCourierProofUrl('');
-                      }}
-                      className="px-4 py-2 bg-gradient-to-b from-[#873e16] to-[#59260a] text-[#fff0cf] font-heading font-bold text-xs uppercase tracking-wider rounded border border-[#caa455] shadow flex items-center gap-1.5 transition cursor-pointer"
+                      onClick={() => setViewingWaybill(order)}
+                      className="px-3.5 py-2 bg-white hover:bg-stone-100 text-stone-700 text-xs font-bold rounded border border-stone-300 shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                      title="Lihat / Cetak Dokumen Surat Jalan"
                     >
-                      <CheckCircle className="w-3.5 h-3.5 text-[#ffd885]" />
-                      ACC Selesai Tugas
+                      <Printer className="w-3.5 h-3.5 text-stone-600" />
+                      <span>Surat Jalan</span>
                     </button>
-                  )}
+
+                    {order.status === 'On_Delivery' && !order.is_courier_acc && (
+                      <button
+                        onClick={() => {
+                          setActiveProofOrder(order);
+                          setCourierProofUrl('');
+                        }}
+                        className="px-4 py-2 bg-gradient-to-b from-[#873e16] to-[#59260a] text-[#fff0cf] font-heading font-bold text-xs uppercase tracking-wider rounded border border-[#caa455] shadow flex items-center gap-1.5 transition cursor-pointer"
+                      >
+                        <CheckCircle className="w-3.5 h-3.5 text-[#ffd885]" />
+                        ACC Selesai Tugas
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))
@@ -259,6 +329,14 @@ export default function CourierDashboard() {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Printable Waybill Modal */}
+      {viewingWaybill && (
+        <WaybillModal
+          order={viewingWaybill}
+          onClose={() => setViewingWaybill(null)}
+        />
       )}
     </div>
   );

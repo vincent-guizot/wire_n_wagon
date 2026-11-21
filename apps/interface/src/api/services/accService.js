@@ -26,6 +26,11 @@ export const accService = {
     return response.data;
   },
 
+  async supervisorRejectAcc(orderId, { reason, target }) {
+    const response = await api.put(`/acc/${orderId}/supervisor-reject`, { reason, target });
+    return response.data;
+  },
+
   async managerFinalizeAcc(orderId) {
     const response = await api.put(`/acc/${orderId}/manager-finalize`);
     return response.data;

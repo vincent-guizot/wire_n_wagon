@@ -23,6 +23,9 @@ router.put('/:orderId/client-receive', authorizeRoles('client'), AccController.c
 // 21. Supervisor ACC: Field verification of dual proof (Role: supervisor)
 router.put('/:orderId/supervisor-verify', authorizeRoles('supervisor'), AccController.supervisorVerifyAcc);
 
+// 25. Supervisor Reject ACC: Reject field proof & request revision (Role: supervisor)
+router.put('/:orderId/supervisor-reject', authorizeRoles('supervisor'), AccController.supervisorRejectAcc);
+
 // 22. Manager ACC: Finalize expedition (Role: manager)
 router.put('/:orderId/manager-finalize', authorizeRoles('manager'), AccController.managerFinalizeAcc);
 
