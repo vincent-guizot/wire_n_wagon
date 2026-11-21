@@ -30,6 +30,16 @@ export default function SupervisorDashboard() {
   const [inspectingOrder, setInspectingOrder] = useState(null);
   const [isVerifying, setIsVerifying] = useState(false);
 
+  // Physical cargo inspection checklist
+  const [inspectionChecklist, setInspectionChecklist] = useState({
+    sealIntact: false,
+    weightVerified: false,
+    packagingDry: false
+  });
+
+  // Active Tab
+  const [activeTab, setActiveTab] = useState('inspections'); // 'inspections' | 'roster'
+
   // Rejection & revision state
   const [showRejectForm, setShowRejectForm] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
@@ -152,7 +162,33 @@ export default function SupervisorDashboard() {
         </div>
       )}
 
-      {/* Section 1: Side-by-Side Dual-ACC Audit Queue */}
+      {/* Supervisor Navigation Tabs */}
+      <div className="flex border-b-2 border-[#caa455] mb-6">
+        <button
+          onClick={() => setActiveTab('inspections')}
+          className={`px-5 py-2.5 font-heading text-xs font-bold uppercase tracking-wider transition cursor-pointer border-t-2 border-x-2 rounded-t-md ${
+            activeTab === 'inspections'
+              ? 'bg-[#0e271f] text-[#ecd89f] border-[#caa455]'
+              : 'bg-white/60 text-[#735e46] border-transparent hover:bg-white'
+          }`}
+        >
+          Antrean Inspeksi Lapangan ({waitingVerification.length + waitingAssignment.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('roster')}
+          className={`px-5 py-2.5 font-heading text-xs font-bold uppercase tracking-wider transition cursor-pointer border-t-2 border-x-2 rounded-t-md ml-2 ${
+            activeTab === 'roster'
+              ? 'bg-[#0e271f] text-[#ecd89f] border-[#caa455]'
+              : 'bg-white/60 text-[#735e46] border-transparent hover:bg-white'
+          }`}
+        >
+          Monitor Roster Kurir Stasiun ({couriers.length})
+        </button>
+      </div>
+
+      {activeTab === 'inspections' ? (
+        <>
+          {/* Section 1: Side-by-Side Dual-ACC Audit Queue */}
       <div className="rounded-lg shadow-md overflow-hidden mb-8">
         <div className="bg-[#0e271f] text-[#ecd89f] border-2 border-[#caa455] p-3 sm:p-3.5 flex items-center justify-between rounded-t-lg shadow-sm">
           <div className="flex items-center gap-2.5">
@@ -212,6 +248,11 @@ export default function SupervisorDashboard() {
                         setInspectingOrder(order);
                         setShowRejectForm(false);
                         setRejectReason('');
+                        setInspectionChecklist({
+                          sealIntact: false,
+                          weightVerified: false,
+                          packagingDry: false
+                        });
                       }}
                       className="flex-1 py-2 bg-gradient-to-b from-[#873e16] to-[#59260a] text-[#fff0cf] text-xs font-heading font-bold uppercase tracking-wider rounded border border-[#caa455] shadow flex items-center justify-center gap-2 transition cursor-pointer"
                     >
@@ -293,6 +334,102 @@ export default function SupervisorDashboard() {
           )}
         </div>
       </div>
+        </>
+      ) : (
+        /* Section: Courier Roster Monitor */
+        <div className="rounded-lg shadow-md overflow-hidden mb-8">
+          <div className="bg-[#0e271f] text-[#ecd89f] border-2 border-[#caa455] p-3 sm:p-3.5 flex items-center justify-between rounded-t-lg shadow-sm">
+            <div className="flex items-center gap-2.5">
+              <UserCheck className="w-5 h-5 text-[#ecd89f]" />
+              <h2 className="font-heading font-bold text-sm sm:text-base tracking-wider uppercase text-[#fff0c9]">
+                DAFTAR ROSTER & STATUS KURIR STASIUN AKTIF ({couriers.length})
+              </h2>
+            </div>
+            <button
+              onClick={fetchData}
+              className="text-xs font-mono font-bold text-[#ecd89f] hover:text-white flex items-center gap-1 transition cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Refresh Roster</span>
+            </button>
+          </div>
+
+          <div
+            className="border-x-2 border-b-2 border-[#cfc1a5] bg-[#fbf9f4] p-5 sm:p-6 rounded-b-lg space-y-4"
+            style={{ backgroundImage: `url('/parchment-paper.png')`, backgroundSize: 'cover' }}
+          >
+            {couriers.length === 0 ? (
+              <div className="text-xs font-mono text-[#735e46] italic p-4 bg-white/70 rounded border border-[#dfd4bf]">
+                Belum ada kurir lapangan yang terdaftar di roster stasiun.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {couriers.map((courier) => {
+                  const courierActiveOrders = orders.filter(
+                    (o) => o.courierId === courier.id && ['Vehicle_Assigned', 'On_Delivery', 'Waiting_Verification'].includes(o.status)
+                  );
+                  const courierCompletedOrders = orders.filter(
+                    (o) => o.courierId === courier.id && o.status === 'Completed'
+                  );
+                  const isOnRoute = courierActiveOrders.some((o) => o.status === 'On_Delivery');
+
+                  return (
+                    <div
+                      key={courier.id}
+                      className="bg-white/95 p-4 rounded-md border-2 border-[#d5c7ad] shadow-xs space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-2 border-b border-[#e5dcce] pb-2">
+                        <div>
+                          <strong className="text-sm font-heading text-[#1c140d] block">{courier.username}</strong>
+                          <span className="text-[11px] font-mono text-[#735e46]">{courier.email}</span>
+                        </div>
+                        <span
+                          className={`px-2.5 py-1 text-[10px] font-mono font-bold uppercase rounded border ${
+                            isOnRoute
+                              ? 'bg-[#fff8e7] text-[#853c12] border-[#d98214]'
+                              : courierActiveOrders.length > 0
+                              ? 'bg-[#eff6ff] text-[#1b5087] border-[#93c5fd]'
+                              : 'bg-[#e6f8ee] text-[#136336] border-[#16a34a]'
+                          }`}
+                        >
+                          {isOnRoute
+                            ? '🚶 Sedang di Rute Jalan'
+                            : courierActiveOrders.length > 0
+                            ? '📦 Penugasan Baru'
+                            : '✓ Standby di Stasiun'}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs font-mono bg-[#fbf9f4] p-2.5 rounded border border-[#dfd4bf]">
+                        <div>
+                          <span className="text-stone-500 text-[10px] block">Tugas Aktif:</span>
+                          <strong className="text-stone-900">{courierActiveOrders.length} Pesanan</strong>
+                        </div>
+                        <div>
+                          <span className="text-stone-500 text-[10px] block">Total Selesai:</span>
+                          <strong className="text-[#136336]">{courierCompletedOrders.length} Pesanan</strong>
+                        </div>
+                      </div>
+
+                      {courierActiveOrders.length > 0 && (
+                        <div className="text-[11px] font-mono text-[#735e46] space-y-1">
+                          <span className="font-bold block text-[10px] uppercase text-[#853c12]">Manifes Yang Dibawa:</span>
+                          {courierActiveOrders.map((o) => (
+                            <div key={o.id} className="flex justify-between items-center bg-stone-50 px-2 py-1 rounded border border-stone-200">
+                              <span>{o.receipt_number} ({o.origin} &rarr; {o.destination})</span>
+                              <span className="text-[10px] font-semibold">{o.status}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Side-by-Side Dual Photo Audit Modal */}
       {inspectingOrder && (
@@ -376,6 +513,56 @@ export default function SupervisorDashboard() {
                 <p className="text-[11px] font-mono text-[#735e46] truncate">
                   <strong>URL:</strong> {inspectingOrder.client_proof_url}
                 </p>
+              </div>
+            </div>
+
+            {/* Physical Cargo Inspection Checklist */}
+            <div className="p-3.5 bg-white/95 rounded border-2 border-[#caa455] shadow-xs space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-heading font-bold text-[#3a2211] uppercase tracking-wide flex items-center gap-1.5">
+                  <CheckSquare className="w-3.5 h-3.5 text-[#853c12]" />
+                  <span>CHECKLIST KELAYAKAN FISIK KARGO SEBELUM ACC:</span>
+                </span>
+                <span
+                  className={`text-[10px] font-mono font-bold ${
+                    inspectionChecklist.sealIntact && inspectionChecklist.weightVerified && inspectionChecklist.packagingDry
+                      ? 'text-[#136336]'
+                      : 'text-[#853c12]'
+                  }`}
+                >
+                  {inspectionChecklist.sealIntact && inspectionChecklist.weightVerified && inspectionChecklist.packagingDry
+                    ? '✓ 3/3 Poin Lolos Verifikasi'
+                    : '⏳ Wajib Centang 3 Poin untuk Membuka Tombol ACC'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-serif">
+                <label className="flex items-center gap-2 p-2 bg-[#fcfbf9] rounded border border-[#dfd4bf] cursor-pointer hover:bg-stone-50 select-none">
+                  <input
+                    type="checkbox"
+                    checked={inspectionChecklist.sealIntact}
+                    onChange={(e) => setInspectionChecklist({ ...inspectionChecklist, sealIntact: e.target.checked })}
+                    className="rounded text-[#853c12] focus:ring-[#853c12]"
+                  />
+                  <span>Segel Timah Utuh & Terkunci</span>
+                </label>
+                <label className="flex items-center gap-2 p-2 bg-[#fcfbf9] rounded border border-[#dfd4bf] cursor-pointer hover:bg-stone-50 select-none">
+                  <input
+                    type="checkbox"
+                    checked={inspectionChecklist.weightVerified}
+                    onChange={(e) => setInspectionChecklist({ ...inspectionChecklist, weightVerified: e.target.checked })}
+                    className="rounded text-[#853c12] focus:ring-[#853c12]"
+                  />
+                  <span>Timbangan Fisik Sesuai Manifes</span>
+                </label>
+                <label className="flex items-center gap-2 p-2 bg-[#fcfbf9] rounded border border-[#dfd4bf] cursor-pointer hover:bg-stone-50 select-none">
+                  <input
+                    type="checkbox"
+                    checked={inspectionChecklist.packagingDry}
+                    onChange={(e) => setInspectionChecklist({ ...inspectionChecklist, packagingDry: e.target.checked })}
+                    className="rounded text-[#853c12] focus:ring-[#853c12]"
+                  />
+                  <span>Peti / Karung Kering & Kedap Air</span>
+                </label>
               </div>
             </div>
 
@@ -463,8 +650,16 @@ export default function SupervisorDashboard() {
                   <button
                     type="button"
                     onClick={() => handleSupervisorVerify(inspectingOrder.id)}
-                    disabled={isVerifying}
-                    className="px-5 py-2 bg-gradient-to-b from-[#136336] to-[#0c4023] text-white text-xs font-heading font-bold uppercase tracking-wider rounded border border-[#caa455] shadow flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
+                    disabled={
+                      isVerifying ||
+                      !(inspectionChecklist.sealIntact && inspectionChecklist.weightVerified && inspectionChecklist.packagingDry)
+                    }
+                    className="px-5 py-2 bg-gradient-to-b from-[#136336] to-[#0c4023] text-white text-xs font-heading font-bold uppercase tracking-wider rounded border border-[#caa455] shadow flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    title={
+                      inspectionChecklist.sealIntact && inspectionChecklist.weightVerified && inspectionChecklist.packagingDry
+                        ? 'Setujui Verifikasi Lapangan'
+                        : 'Centang 3 poin checklist di atas terlebih dahulu'
+                    }
                   >
                     <CheckCircle className="w-4 h-4 text-[#a7f3d0]" />
                     {isVerifying ? 'Verifying...' : 'ACC Verifikasi Lapangan'}
