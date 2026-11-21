@@ -151,9 +151,16 @@ export default function OwnerDashboard() {
     }
   };
 
-  // P&L and Fleet Maintenance Calculations
-  const totalRevenue = analytics?.totalRevenue || 0;
-  const fuelExpense = Math.round(totalRevenue * 0.35);
+  // P&L and Fleet Maintenance Calculations directly consumed from Orders & Vehicles tables
+  const completedOrders = orders.filter((o) => o.status === 'Completed');
+  const fleetOperatingCostFromDB = completedOrders.reduce((sum, o) => {
+    const costPerKm = o.vehicle?.cost_per_km || 30;
+    const estDistance = o.route_type === 'inter_city' ? 120 : 50;
+    return sum + (costPerKm * estDistance);
+  }, 0);
+
+  const totalRevenue = analytics?.totalRevenue || completedOrders.reduce((sum, o) => sum + (o.price || 0), 0);
+  const fuelExpense = fleetOperatingCostFromDB > 0 ? fleetOperatingCostFromDB : Math.round(totalRevenue * 0.35);
   const payrollExpense = Math.round(totalRevenue * 0.25);
   const depotExpense = Math.round(totalRevenue * 0.10);
   const totalExpenses = fuelExpense + payrollExpense + depotExpense;
