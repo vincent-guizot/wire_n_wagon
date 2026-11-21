@@ -16,8 +16,8 @@ export const orderService = {
     return response.data;
   },
 
-  async verifyPayment(id) {
-    const response = await api.put(`/orders/${id}/verify-payment`);
+  async verifyPayment(id, payment_method) {
+    const response = await api.put(`/orders/${id}/verify-payment`, { payment_method });
     return response.data;
   },
 

@@ -76,13 +76,19 @@ export default function AdminDashboard() {
     setError('');
     setSuccess('');
     try {
-      await orderService.verifyPayment(verifyingOrder.id);
+      await orderService.verifyPayment(verifyingOrder.id, paymentMethod);
       setSuccess(`Pembayaran resi ${verifyingOrder.receipt_number} disahkan melalui metode: ${paymentMethod}!`);
       setVerifyingOrder(null);
       fetchAllOrders();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to verify payment');
     }
+  };
+
+  const extractPaymentMethod = (order) => {
+    if (!order?.issue_notes) return 'Tunai Gulden Stasiun (Fisik)';
+    const match = order.issue_notes.match(/\[Metode Pembayaran Kasir\]:\s*([^\n\r]+)/);
+    return match ? match[1].trim() : 'Tunai Gulden Stasiun (Fisik)';
   };
 
   const handleCancelOrder = async (orderId) => {
@@ -481,8 +487,11 @@ export default function AdminDashboard() {
                           {formatCurrency(order.price || 0)}
                         </td>
                         <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 bg-[#e6f8ee] text-[#136336] rounded font-mono text-[10px] font-bold border border-[#7ed49d]">
+                          <span className="px-2 py-0.5 bg-[#e6f8ee] text-[#136336] rounded font-mono text-[10px] font-bold border border-[#7ed49d] block w-fit">
                             ✓ Lunas Kasir
+                          </span>
+                          <span className="text-[10px] text-stone-600 font-mono mt-1 block">
+                            {extractPaymentMethod(order)}
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right">

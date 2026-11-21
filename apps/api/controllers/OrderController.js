@@ -138,9 +138,17 @@ class OrderController {
         });
       }
 
+      const { payment_method } = req.body || {};
+      let newIssueNotes = order.issue_notes;
+      if (payment_method && typeof payment_method === 'string' && payment_method.trim()) {
+        const methodEntry = `[Metode Pembayaran Kasir]: ${payment_method.trim()}`;
+        newIssueNotes = newIssueNotes ? `${newIssueNotes}\n${methodEntry}` : methodEntry;
+      }
+
       await order.update({
         is_paid: true,
-        status: 'Payment_Verified'
+        status: 'Payment_Verified',
+        issue_notes: newIssueNotes
       });
 
       const updated = await Order.findByPk(id, { include: orderIncludeOptions });
