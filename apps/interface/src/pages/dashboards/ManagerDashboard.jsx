@@ -4,8 +4,8 @@ import vehicleService from '../../api/services/vehicleService';
 import accService from '../../api/services/accService';
 import StatusBadge from '../../components/StatusBadge';
 import WaybillModal from '../../components/WaybillModal';
-import { formatCurrency, getEligibleVehicles } from '../../helpers/formatters';
-import { Truck, CheckCircle, RotateCcw, ShieldCheck, DollarSign, Package, Printer } from 'lucide-react';
+import { formatCurrency, formatDate, getEligibleVehicles } from '../../helpers/formatters';
+import { Truck, CheckCircle, RotateCcw, ShieldCheck, DollarSign, Package, Printer, BookOpen, Activity, X } from 'lucide-react';
 
 export default function ManagerDashboard() {
   const [orders, setOrders] = useState([]);
@@ -17,6 +17,9 @@ export default function ManagerDashboard() {
 
   // Waybill Preview Modal state
   const [viewingWaybill, setViewingWaybill] = useState(null);
+
+  // Daily Ledger Modal state
+  const [showDailyLedger, setShowDailyLedger] = useState(false);
 
   // Vehicle assignment state per order
   const [selectedVehicle, setSelectedVehicle] = useState({});
@@ -96,6 +99,15 @@ export default function ManagerDashboard() {
   const awaitingVehicleAcc = orders.filter((o) => o.status === 'Payment_Verified');
   const awaitingFinalAcc = orders.filter((o) => o.status === 'Verified');
 
+  // Gauge & Ledger Metrics
+  const totalFleetCapacity = vehicles.reduce((sum, v) => sum + (v.capacity_kg || 0), 0);
+  const activeOrders = orders.filter((o) => !['Completed', 'Cancelled'].includes(o.status));
+  const utilizedCapacity = activeOrders.reduce((sum, o) => sum + (o.weight_kg || 0), 0);
+  const utilizationPercentage = totalFleetCapacity > 0 ? Math.min(100, Math.round((utilizedCapacity / totalFleetCapacity) * 100)) : 0;
+  const completedOrders = orders.filter((o) => o.status === 'Completed');
+  const totalCompletedWeight = completedOrders.reduce((sum, o) => sum + (o.weight_kg || 0), 0);
+  const totalCompletedRevenue = completedOrders.reduce((sum, o) => sum + (o.price || 0), 0);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 font-serif">
       {/* Page Title */}
@@ -111,6 +123,17 @@ export default function ManagerDashboard() {
         <p className="text-xs font-mono font-semibold text-[#66533c] uppercase tracking-widest">
           ARMADA ALLOCATION &nbsp;·&nbsp; FREIGHT TARIFFING &nbsp;·&nbsp; EXPEDITION FINALIZATION
         </p>
+
+        {/* Daily Ledger Action Trigger */}
+        <div className="flex justify-center mt-3.5">
+          <button
+            onClick={() => setShowDailyLedger(true)}
+            className="px-4 py-2 bg-gradient-to-b from-[#3a2211] to-[#201107] hover:from-[#4d2f19] hover:to-[#2e1a0d] text-[#ecd89f] text-xs font-mono font-bold tracking-wider uppercase rounded border-2 border-[#caa455] shadow flex items-center gap-2 cursor-pointer transition"
+          >
+            <BookOpen className="w-4 h-4 text-[#ffd885]" />
+            <span>Warta Tutup Buku Harian (Daily Ledger)</span>
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -161,6 +184,46 @@ export default function ManagerDashboard() {
           </div>
         </div>
       )}
+
+      {/* Fleet Capacity Utilization Gauge */}
+      <div
+        className="mb-8 p-5 rounded-lg border-2 border-[#caa455] bg-[#fbf9f4] shadow-sm"
+        style={{ backgroundImage: `url('/parchment-paper.png')`, backgroundSize: 'cover' }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div className="flex items-center gap-2.5">
+            <Activity className="w-5 h-5 text-[#853c12]" />
+            <h3 className="font-heading font-bold text-sm tracking-wide text-[#2c1d11] uppercase">
+              STATION FLEET TONNAGE UTILIZATION GAUGE
+            </h3>
+          </div>
+          <div className="text-xs font-mono font-bold text-[#735e46]">
+            Muatan Dalam Transit: <strong className="text-[#853c12]">{utilizedCapacity} kg</strong> / {totalFleetCapacity} kg ({utilizationPercentage}%)
+          </div>
+        </div>
+
+        {/* Progress gauge bar */}
+        <div className="w-full bg-[#dfd4bf] h-4 rounded-full p-0.5 border border-[#caa455] shadow-inner overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${
+              utilizationPercentage > 85
+                ? 'bg-gradient-to-r from-[#d98214] to-[#8c1d18]'
+                : 'bg-gradient-to-r from-[#136336] to-[#caa455]'
+            }`}
+            style={{ width: `${utilizationPercentage}%` }}
+          />
+        </div>
+
+        <div className="flex justify-between items-center text-[10px] font-mono text-[#735e46] mt-2">
+          <span>0 kg (Depot Standby)</span>
+          <span className="italic">
+            {utilizationPercentage > 85
+              ? '⚠️ Beban Armada Stasiun Mendekati Batas Maksimum'
+              : '✓ Kapasitas Armada Stasiun Tersedia Prima'}
+          </span>
+          <span>Kapasitas Total Armada: {totalFleetCapacity} kg</span>
+        </div>
+      </div>
 
       {/* Section 1: Final Audit Sign-Off Queue */}
       <div className="rounded-lg shadow-md overflow-hidden mb-8">
@@ -375,6 +438,138 @@ export default function ManagerDashboard() {
           )}
         </div>
       </div>
+
+      {/* Daily End-of-Day Ledger Modal */}
+      {showDailyLedger && (
+        <div className="fixed inset-0 bg-[#0e1612]/75 backdrop-blur-2xs flex items-center justify-center p-4 z-50 overflow-y-auto">
+          <div
+            className="bg-[#fdfbf6] border-4 border-[#3d2c1c] rounded-lg max-w-4xl w-full p-6 sm:p-8 shadow-2xl space-y-6 my-8"
+            style={{
+              backgroundImage: `url('/parchment-paper.png')`,
+              backgroundSize: 'cover'
+            }}
+          >
+            {/* Header */}
+            <div className="flex items-start justify-between border-b-2 border-[#caa455] pb-4">
+              <div>
+                <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#853c12] block">
+                  STAAT DER VRACHT & ONTVANGSTEN · BATAVIA CENTRAL STATION
+                </span>
+                <h2 className="text-2xl font-heading font-bold text-[#1c140d] tracking-wide uppercase mt-1">
+                  WARTA BESAR TUTUP BUKU HARIAN EKSPEDISI
+                </h2>
+                <p className="text-xs text-[#735e46] font-mono mt-0.5">
+                  Tanggal Pembukuan: {new Date().toLocaleDateString('id-ID', { dateStyle: 'full' })} · Kode Ledger: WNW-LEDGER-{new Date().getFullYear()}
+                </p>
+              </div>
+              <button
+                onClick={() => setShowDailyLedger(false)}
+                className="p-1.5 text-stone-500 hover:text-stone-900 rounded-md hover:bg-black/5 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Financial & Tonnage Highlights */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
+              <div className="p-3 bg-white/80 rounded border border-[#dfd4bf]">
+                <span className="text-[11px] font-mono text-[#735e46] uppercase block">Total Omset Selesai</span>
+                <strong className="text-lg font-heading text-[#784315] block mt-0.5">
+                  {formatCurrency(totalCompletedRevenue)}
+                </strong>
+              </div>
+              <div className="p-3 bg-white/80 rounded border border-[#dfd4bf]">
+                <span className="text-[11px] font-mono text-[#735e46] uppercase block">Total Tonase Terkirim</span>
+                <strong className="text-lg font-heading text-[#136336] block mt-0.5">
+                  {totalCompletedWeight} kg
+                </strong>
+              </div>
+              <div className="p-3 bg-white/80 rounded border border-[#dfd4bf]">
+                <span className="text-[11px] font-mono text-[#735e46] uppercase block">Ekspedisi Tutup Buku</span>
+                <strong className="text-lg font-heading text-[#1b5087] block mt-0.5">
+                  {completedOrders.length} Pesanan
+                </strong>
+              </div>
+            </div>
+
+            {/* Ledger Manifest Table */}
+            <div className="border border-[#dfd4bf] rounded overflow-hidden">
+              <div className="bg-[#ebdcc4] px-4 py-2 text-xs font-heading font-bold text-[#3a2211] uppercase tracking-wider flex justify-between">
+                <span>Daftar Manifes Selesai Hari Ini</span>
+                <span>{completedOrders.length} Transaksi Tercatat</span>
+              </div>
+              <div className="max-h-64 overflow-y-auto">
+                <table className="w-full text-left text-xs font-serif">
+                  <thead className="bg-[#f7f2e7] border-b border-[#dfd4bf] font-mono text-[11px] text-[#735e46]">
+                    <tr>
+                      <th className="p-2.5">No. Resi</th>
+                      <th className="p-2.5">Merchant</th>
+                      <th className="p-2.5">Kargo & Rute</th>
+                      <th className="p-2.5">Armada</th>
+                      <th className="p-2.5 text-right">Tarif Kasir</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#e5dcce]">
+                    {completedOrders.length === 0 ? (
+                      <tr>
+                        <td colSpan="5" className="p-6 text-center text-[#735e46] italic font-serif">
+                          Belum ada manifes kargo yang ditutup buku hari ini.
+                        </td>
+                      </tr>
+                    ) : (
+                      completedOrders.map((o) => (
+                        <tr key={o.id} className="hover:bg-white/60">
+                          <td className="p-2.5 font-mono font-bold text-[#784315]">{o.receipt_number}</td>
+                          <td className="p-2.5">{o.client?.username}</td>
+                          <td className="p-2.5">
+                            <div>{o.item_name} ({o.weight_kg} kg)</div>
+                            <div className="text-[10px] text-[#735e46] font-mono">{o.origin} &rarr; {o.destination}</div>
+                          </td>
+                          <td className="p-2.5 font-mono text-[11px]">{o.vehicle?.name || '-'}</td>
+                          <td className="p-2.5 text-right font-mono font-bold text-[#136336]">
+                            {formatCurrency(o.price)}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Official Station Signatures */}
+            <div className="grid grid-cols-2 gap-8 pt-4 border-t border-[#dfd4bf] text-xs font-mono text-center">
+              <div>
+                <span className="text-stone-500 block mb-12">Disiapkan oleh Operator Stasiun,</span>
+                <div className="border-t border-stone-400 pt-1 font-bold">[ Kasir & Logistik ]</div>
+              </div>
+              <div>
+                <span className="text-stone-500 block mb-12">Disahkan oleh Manajer Operasional,</span>
+                <div className="border-t border-stone-400 pt-1 font-bold text-[#853c12]">[ Cap Stempel Resmi Manajer ]</div>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex justify-end gap-3 pt-4 border-t border-[#dfd4bf]">
+              <button
+                type="button"
+                onClick={() => setShowDailyLedger(false)}
+                className="px-4 py-2 text-xs font-semibold text-[#4d3a24] bg-[#ebdcc4] hover:bg-[#decbb1] rounded border border-[#caa455] cursor-pointer"
+              >
+                Tutup Warta
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-5 py-2 text-xs font-heading font-bold uppercase tracking-wider bg-gradient-to-b from-[#873e16] to-[#59260a] text-[#fff0cf] rounded border border-[#caa455] shadow flex items-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5 text-[#ffd885]" />
+                <span>Cetak Warta Tutup Buku</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Printable Waybill Modal */}
       {viewingWaybill && (
