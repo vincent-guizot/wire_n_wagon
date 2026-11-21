@@ -7,6 +7,7 @@ import ProtectedRoute from '../../components/ProtectedRoute';
 import Login from '../../pages/Login';
 import Register from '../../pages/Register';
 import Unauthorized from '../../pages/Unauthorized';
+import Home from '../../pages/Home';
 
 import ClientDashboard from '../../pages/dashboards/ClientDashboard';
 import CourierDashboard from '../../pages/dashboards/CourierDashboard';
@@ -72,7 +73,7 @@ export const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <DashboardDispatcher />
+        element: <Home />
       },
       {
         path: 'dashboard',

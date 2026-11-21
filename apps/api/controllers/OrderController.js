@@ -229,6 +229,67 @@ class OrderController {
       next(err);
     }
   }
+
+  // 24. Public waybill manifest tracking by receipt number (no auth required)
+  static async trackOrderByReceipt(req, res, next) {
+    try {
+      const { receiptNumber } = req.params;
+
+      if (!receiptNumber || typeof receiptNumber !== 'string' || !receiptNumber.trim()) {
+        return res.status(400).json({
+          statusCode: 400,
+          message: 'Nomor resi wajib diisi'
+        });
+      }
+
+      const order = await Order.findOne({
+        where: { receipt_number: receiptNumber.trim() },
+        include: [
+          {
+            model: Vehicle,
+            as: 'vehicle',
+            attributes: ['id', 'name', 'type', 'capacity_kg', 'cost_per_km']
+          }
+        ],
+        attributes: [
+          'id',
+          'receipt_number',
+          'origin',
+          'destination',
+          'route_type',
+          'item_name',
+          'weight_kg',
+          'price',
+          'is_paid',
+          'is_courier_acc',
+          'courier_proof_url',
+          'is_client_acc',
+          'client_proof_url',
+          'is_supervisor_acc',
+          'is_manager_final_acc',
+          'status',
+          'issue_notes',
+          'createdAt',
+          'updatedAt'
+        ]
+      });
+
+      if (!order) {
+        return res.status(404).json({
+          statusCode: 404,
+          message: `Manifest kargo dengan nomor resi '${receiptNumber.trim()}' tidak ditemukan.`
+        });
+      }
+
+      return res.status(200).json({
+        statusCode: 200,
+        message: 'Manifest kargo berhasil ditemukan',
+        data: order
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 
 module.exports = OrderController;

@@ -3,6 +3,9 @@ const router = express.Router();
 const OrderController = require('../controllers/OrderController');
 const { authenticateJWT, authorizeRoles } = require('../middlewares/auth');
 
+// Public: Track order manifest by telegraph receipt number (no auth required)
+router.get('/track/:receiptNumber', OrderController.trackOrderByReceipt);
+
 router.use(authenticateJWT);
 
 // 11. Create order (Role: client)

@@ -29,6 +29,11 @@ export const orderService = {
   async cancelOrder(id) {
     const response = await api.put(`/orders/${id}/cancel`);
     return response.data;
+  },
+
+  async trackOrderByReceipt(receiptNumber) {
+    const response = await api.get(`/orders/track/${encodeURIComponent(receiptNumber)}`);
+    return response.data;
   }
 };
 
