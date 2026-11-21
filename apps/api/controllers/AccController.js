@@ -9,6 +9,17 @@ const orderIncludeOptions = [
   { model: Vehicle, as: 'vehicle', attributes: ['id', 'name', 'type', 'capacity_kg', 'cost_per_km', 'is_available'] }
 ];
 
+function isPositiveInteger(val) {
+  if (typeof val === 'number') {
+    return Number.isInteger(val) && val > 0;
+  }
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    return /^[1-9]\d*$/.test(trimmed);
+  }
+  return false;
+}
+
 class AccController {
   // 17. Manager ACC: Select vehicle & assign price -> Vehicle_Assigned
   static async managerVehicleAcc(req, res, next) {
@@ -16,10 +27,24 @@ class AccController {
       const { orderId } = req.params;
       const { vehicleId, price } = req.body;
 
-      if (!vehicleId || price === undefined) {
+      if (vehicleId === undefined || vehicleId === null || vehicleId === '' || price === undefined || price === null || price === '') {
         return res.status(400).json({
           statusCode: 400,
           message: 'vehicleId and price are required'
+        });
+      }
+
+      if (!isPositiveInteger(vehicleId)) {
+        return res.status(400).json({
+          statusCode: 400,
+          message: 'vehicleId must be a positive integer'
+        });
+      }
+
+      if (!isPositiveInteger(price)) {
+        return res.status(400).json({
+          statusCode: 400,
+          message: 'price must be a positive integer'
         });
       }
 
@@ -43,6 +68,20 @@ class AccController {
         return res.status(404).json({
           statusCode: 404,
           message: 'Vehicle not found'
+        });
+      }
+
+      if (!vehicle.is_available) {
+        return res.status(400).json({
+          statusCode: 400,
+          message: 'Selected vehicle is not available'
+        });
+      }
+
+      if (vehicle.capacity_kg < order.weight_kg) {
+        return res.status(400).json({
+          statusCode: 400,
+          message: `Vehicle capacity (${vehicle.capacity_kg} kg) is insufficient for order weight (${order.weight_kg} kg)`
         });
       }
 
@@ -282,6 +321,64 @@ class AccController {
     }
   }
 
+  // 25. Supervisor Reject ACC: Reject field proof & request re-upload -> On_Delivery
+  static async supervisorRejectAcc(req, res, next) {
+    try {
+      const { orderId } = req.params;
+      const { reason, target } = req.body;
+
+      if (!reason || typeof reason !== 'string' || !reason.trim()) {
+        return res.status(400).json({
+          statusCode: 400,
+          message: 'Alasan penolakan / catatan revisi wajib diisi'
+        });
+      }
+
+      const order = await Order.findByPk(orderId);
+      if (!order) {
+        return res.status(404).json({
+          statusCode: 404,
+          message: 'Order not found'
+        });
+      }
+
+      if (order.status !== 'Waiting_Verification') {
+        return res.status(400).json({
+          statusCode: 400,
+          message: `Cannot reject verification. Order status must be 'Waiting_Verification', currently '${order.status}'`
+        });
+      }
+
+      const targetChoice = target || 'both';
+      const resetCourier = targetChoice === 'courier' || targetChoice === 'both';
+      const resetClient = targetChoice === 'client' || targetChoice === 'both';
+
+      const notePrefix = `[Revisi Lapangan]: `;
+      const newIssueNotes = order.issue_notes
+        ? `${order.issue_notes}\n${notePrefix}${reason.trim()}`
+        : `${notePrefix}${reason.trim()}`;
+
+      await order.update({
+        status: 'On_Delivery',
+        is_supervisor_acc: false,
+        is_courier_acc: resetCourier ? false : order.is_courier_acc,
+        is_client_acc: resetClient ? false : order.is_client_acc,
+        issue_notes: newIssueNotes,
+        supervisorId: req.user.id
+      });
+
+      const updated = await Order.findByPk(orderId, { include: orderIncludeOptions });
+
+      return res.status(200).json({
+        statusCode: 200,
+        message: 'Field delivery verification rejected with revision request. Status reverted to On_Delivery',
+        data: updated
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   // 22. Manager ACC: Finalize expedition -> Completed
   static async managerFinalizeAcc(req, res, next) {
     try {
@@ -382,5 +479,7 @@ class AccController {
     }
   }
 }
+
+AccController.isPositiveInteger = isPositiveInteger;
 
 module.exports = AccController;
