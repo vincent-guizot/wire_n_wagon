@@ -37,15 +37,7 @@ export default function ClientDashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
 
-  // Reviews state (persisted in localStorage)
-  const [reviews, setReviews] = useState(() => {
-    try {
-      const saved = localStorage.getItem('wire_n_wagon_reviews');
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  // Review Modal state (persisted to Orders table)
   const [activeReviewOrder, setActiveReviewOrder] = useState(null);
   const [starRating, setStarRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
@@ -145,23 +137,35 @@ export default function ClientDashboard() {
     }
   };
 
-  const handleSaveReview = (e) => {
+  // Extract review persisted in Orders table (column: issue_notes)
+  const extractReview = (order) => {
+    if (!order?.issue_notes) return null;
+    const match = order.issue_notes.match(/\[Ulasan Saudagar ★(\d+)\]:\s*([^\n\r]+)/);
+    if (match) {
+      return {
+        rating: parseInt(match[1], 10),
+        comment: match[2].trim()
+      };
+    }
+    return null;
+  };
+
+  const handleSaveReview = async (e) => {
     e.preventDefault();
     if (!activeReviewOrder) return;
-    const newReviews = {
-      ...reviews,
-      [activeReviewOrder.id]: {
-        rating: starRating,
-        comment: reviewComment.trim(),
-        date: new Date().toISOString()
-      }
-    };
-    setReviews(newReviews);
+    setError('');
+    setSuccess('');
+
     try {
-      localStorage.setItem('wire_n_wagon_reviews', JSON.stringify(newReviews));
-    } catch {}
-    setSuccess('Warta ulasan kepuasan kargo berhasil disimpan!');
-    setActiveReviewOrder(null);
+      const reviewPayload = `[Ulasan Saudagar ★${starRating}]: ${reviewComment.trim()}`;
+      await orderService.addIssue(activeReviewOrder.id, reviewPayload);
+      setSuccess('Warta ulasan kepuasan kargo berhasil disimpan ke arsip stasiun!');
+      setActiveReviewOrder(null);
+      setReviewComment('');
+      fetchOrders();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Gagal menyimpan warta ulasan');
+    }
   };
 
   const parsedWeight = parseInt(weightKg, 10) || 0;
@@ -169,6 +173,14 @@ export default function ClientDashboard() {
     routeType === 'in_city'
       ? 15000 + parsedWeight * 2000
       : 45000 + parsedWeight * 3500;
+
+  // Stations consumed dynamically from Orders table + Historical network
+  const dynamicStations = Array.from(
+    new Set([
+      ...HISTORICAL_STATIONS,
+      ...orders.flatMap((o) => [o.origin, o.destination]).filter(Boolean)
+    ])
+  );
 
   const filteredOrders = orders.filter((o) => {
     const matchesFilter = filterStatus === 'ALL' || o.status === filterStatus;
@@ -311,9 +323,9 @@ export default function ClientDashboard() {
                 />
               </div>
 
-              {/* Datalist for Historical 1900s Stations */}
+              {/* Datalist for Historical 1900s Stations & Dynamic DB Origins/Destinations */}
               <datalist id="historical-stations">
-                {HISTORICAL_STATIONS.map((st) => (
+                {dynamicStations.map((st) => (
                   <option key={st} value={st} />
                 ))}
               </datalist>
@@ -471,18 +483,22 @@ export default function ClientDashboard() {
                       </div>
                     )}
 
-                    {/* Customer Review Snippet */}
-                    {reviews[order.id] && (
-                      <div className="p-2.5 bg-[#fffcf5] border border-[#dfd4bf] rounded flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2">
-                          <div className="flex text-[#d98214] text-sm">
-                            {'★'.repeat(reviews[order.id].rating)}{'☆'.repeat(5 - reviews[order.id].rating)}
+                    {/* Customer Review Snippet directly consumed from Orders table */}
+                    {(() => {
+                      const orderReview = extractReview(order);
+                      if (!orderReview) return null;
+                      return (
+                        <div className="p-2.5 bg-[#fffcf5] border border-[#dfd4bf] rounded flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-2">
+                            <div className="flex text-[#d98214] text-sm">
+                              {'★'.repeat(orderReview.rating)}{'☆'.repeat(5 - orderReview.rating)}
+                            </div>
+                            <span className="italic text-stone-700">"{orderReview.comment}"</span>
                           </div>
-                          <span className="italic text-stone-700">"{reviews[order.id].comment}"</span>
+                          <span className="text-[10px] font-mono text-[#136336] font-bold">✓ Warta Review DB</span>
                         </div>
-                        <span className="text-[10px] font-mono text-stone-400">Ulasan Klien Tercatat</span>
-                      </div>
-                    )}
+                      );
+                    })()}
 
                     {/* Confirmation Check & Actions Bar */}
                     <div className="pt-2 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -514,20 +530,23 @@ export default function ClientDashboard() {
                           <span>Surat Jalan</span>
                         </button>
 
-                        {order.status === 'Completed' && (
-                          <button
-                            onClick={() => {
-                              setActiveReviewOrder(order);
-                              setStarRating(reviews[order.id]?.rating || 5);
-                              setReviewComment(reviews[order.id]?.comment || '');
-                            }}
-                            className="px-3 py-1.5 text-xs text-[#853c12] bg-[#fffcf5] hover:bg-[#fff7ea] border border-[#cca663] rounded font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                            title="Tulis Warta Ulasan & Kepuasan Pelanggan"
-                          >
-                            <Star className="w-3.5 h-3.5 text-[#d98214] fill-[#d98214]" />
-                            <span>{reviews[order.id] ? `Ulasan: ${reviews[order.id].rating}★` : 'Ulas Ekspedisi'}</span>
-                          </button>
-                        )}
+                        {order.status === 'Completed' && (() => {
+                          const orderReview = extractReview(order);
+                          return (
+                            <button
+                              onClick={() => {
+                                setActiveReviewOrder(order);
+                                setStarRating(orderReview?.rating || 5);
+                                setReviewComment(orderReview?.comment || '');
+                              }}
+                              className="px-3 py-1.5 text-xs text-[#853c12] bg-[#fffcf5] hover:bg-[#fff7ea] border border-[#cca663] rounded font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                              title="Tulis Warta Ulasan & Kepuasan Pelanggan"
+                            >
+                              <Star className="w-3.5 h-3.5 text-[#d98214] fill-[#d98214]" />
+                              <span>{orderReview ? `Ulasan: ${orderReview.rating}★` : 'Ulas Ekspedisi'}</span>
+                            </button>
+                          );
+                        })()}
 
                         {order.status === 'Pending' && (
                           <button
