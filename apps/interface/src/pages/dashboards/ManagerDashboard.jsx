@@ -3,8 +3,9 @@ import orderService from '../../api/services/orderService';
 import vehicleService from '../../api/services/vehicleService';
 import accService from '../../api/services/accService';
 import StatusBadge from '../../components/StatusBadge';
-import { formatCurrency } from '../../helpers/formatters';
-import { Truck, CheckCircle, RotateCcw, ShieldCheck, DollarSign, Package } from 'lucide-react';
+import WaybillModal from '../../components/WaybillModal';
+import { formatCurrency, getEligibleVehicles } from '../../helpers/formatters';
+import { Truck, CheckCircle, RotateCcw, ShieldCheck, DollarSign, Package, Printer } from 'lucide-react';
 
 export default function ManagerDashboard() {
   const [orders, setOrders] = useState([]);
@@ -13,6 +14,9 @@ export default function ManagerDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  // Waybill Preview Modal state
+  const [viewingWaybill, setViewingWaybill] = useState(null);
 
   // Vehicle assignment state per order
   const [selectedVehicle, setSelectedVehicle] = useState({});
@@ -48,8 +52,15 @@ export default function ManagerDashboard() {
       alert('Pilih armada kendaraan terlebih dahulu!');
       return;
     }
-    if (price === undefined || price === '' || isNaN(price) || Number(price) <= 0) {
-      alert('Tentukan tarif ekspedisi (price) yang valid!');
+    const parsedPrice = Number(price);
+    if (
+      price === undefined ||
+      price === '' ||
+      !/^\d+$/.test(String(price).trim()) ||
+      !Number.isInteger(parsedPrice) ||
+      parsedPrice <= 0
+    ) {
+      alert('Tentukan tarif ekspedisi yang valid (harus berupa bilangan bulat positif)!');
       return;
     }
 
@@ -196,13 +207,24 @@ export default function ManagerDashboard() {
                   </div>
                 </div>
 
-                <button
-                  onClick={() => handleFinalizeExpedition(order.id)}
-                  className="px-5 py-2.5 bg-gradient-to-b from-[#136336] to-[#0c4023] text-white text-xs font-heading font-bold uppercase tracking-wider rounded border border-[#caa455] shadow flex items-center gap-2 transition cursor-pointer"
-                >
-                  <CheckCircle className="w-4 h-4 text-[#a7f3d0]" />
-                  ACC Finalisasi Ekspedisi
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setViewingWaybill(order)}
+                    className="px-3.5 py-2.5 bg-white hover:bg-stone-100 text-stone-700 text-xs font-bold rounded border border-stone-300 shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                    title="Lihat Dokumen Surat Jalan"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-stone-600" />
+                    <span>Surat Jalan</span>
+                  </button>
+
+                  <button
+                    onClick={() => handleFinalizeExpedition(order.id)}
+                    className="px-5 py-2.5 bg-gradient-to-b from-[#136336] to-[#0c4023] text-white text-xs font-heading font-bold uppercase tracking-wider rounded border border-[#caa455] shadow flex items-center gap-2 transition cursor-pointer"
+                  >
+                    <CheckCircle className="w-4 h-4 text-[#a7f3d0]" />
+                    ACC Finalisasi Ekspedisi
+                  </button>
+                </div>
               </div>
             ))
           )}
@@ -229,7 +251,10 @@ export default function ManagerDashboard() {
               Tidak ada pesanan baru yang menunggu penetapan armada saat ini.
             </div>
           ) : (
-            awaitingVehicleAcc.map((order) => (
+            awaitingVehicleAcc.map((order) => {
+              const eligibleVehicles = getEligibleVehicles(vehicles, order.weight_kg);
+
+              return (
               <div
                 key={order.id}
                 className="bg-white/95 p-5 rounded-md border border-[#dfd4bf] shadow-xs space-y-4"
@@ -241,7 +266,17 @@ export default function ManagerDashboard() {
                       Merchant: {order.client?.username}
                     </span>
                   </div>
-                  <StatusBadge status={order.status} />
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setViewingWaybill(order)}
+                      className="px-2.5 py-1 bg-white hover:bg-stone-100 text-stone-700 text-xs font-medium rounded border border-stone-300 shadow-2xs flex items-center gap-1 cursor-pointer"
+                      title="Lihat Dokumen Surat Jalan"
+                    >
+                      <Printer className="w-3 h-3 text-stone-600" />
+                      <span>Surat Jalan</span>
+                    </button>
+                    <StatusBadge status={order.status} />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-[#f7f2e7] p-3 rounded border border-[#dfd4bf]">
@@ -269,20 +304,27 @@ export default function ManagerDashboard() {
                       onChange={(e) => {
                         const vId = e.target.value;
                         setSelectedVehicle({ ...selectedVehicle, [order.id]: vId });
-                        const v = vehicles.find((item) => item.id === parseInt(vId, 10));
-                        if (v && !customPrice[order.id]) {
-                          setCustomPrice({ ...customPrice, [order.id]: v.cost_per_km * 50 });
-                        }
                       }}
                       className="w-full px-3 py-1.5 bg-white border border-[#c5b597] rounded text-xs text-[#241c14] focus:ring-2 focus:ring-[#853c12] font-serif shadow-inner"
                     >
                       <option value="">-- Pilih Armada Kendaraan --</option>
-                      {vehicles.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.name} · {v.type} (Kapasitas: {v.capacity_kg} kg, Biaya: Rp {v.cost_per_km}/km)
+                      {eligibleVehicles.length === 0 ? (
+                        <option value="" disabled>
+                          -- Tidak ada armada tersedia/mencukupi ({order.weight_kg} kg) --
                         </option>
-                      ))}
+                      ) : (
+                        eligibleVehicles.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name} · {v.type} (Kapasitas: {v.capacity_kg} kg, Biaya: Rp {v.cost_per_km}/km)
+                          </option>
+                        ))
+                      )}
                     </select>
+                    {eligibleVehicles.length === 0 && (
+                      <span className="text-[10px] text-[#8c1d18] font-mono block mt-1">
+                        ⚠️ Tidak ada armada tersedia dengan kapasitas &ge; {order.weight_kg} kg.
+                      </span>
+                    )}
                   </div>
 
                   <div className="w-full sm:w-48">
@@ -291,12 +333,27 @@ export default function ManagerDashboard() {
                     </label>
                     <input
                       type="number"
-                      min="1000"
-                      step="1000"
+                      min="1"
+                      step="1"
                       value={customPrice[order.id] || ''}
-                      onChange={(e) =>
-                        setCustomPrice({ ...customPrice, [order.id]: e.target.value })
-                      }
+                      onKeyDown={(e) => {
+                        if (['-', '+', '.', 'e', 'E'].includes(e.key)) {
+                          e.preventDefault();
+                        }
+                      }}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '') {
+                          setCustomPrice({ ...customPrice, [order.id]: '' });
+                          return;
+                        }
+                        if (/^\d+$/.test(val)) {
+                          const num = parseInt(val, 10);
+                          if (num > 0) {
+                            setCustomPrice({ ...customPrice, [order.id]: String(num) });
+                          }
+                        }
+                      }}
                       placeholder="e.g. 50000"
                       className="w-full px-3 py-1.5 bg-white border border-[#c5b597] rounded text-xs text-[#241c14] focus:ring-2 focus:ring-[#853c12] font-serif shadow-inner"
                     />
@@ -313,10 +370,19 @@ export default function ManagerDashboard() {
                   </div>
                 </div>
               </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>
+
+      {/* Printable Waybill Modal */}
+      {viewingWaybill && (
+        <WaybillModal
+          order={viewingWaybill}
+          onClose={() => setViewingWaybill(null)}
+        />
+      )}
     </div>
   );
 }

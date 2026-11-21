@@ -17,3 +17,11 @@ export const formatRouteType = (type) => {
   if (!type) return '';
   return type.replace('_', ' ').toUpperCase();
 };
+
+export const getEligibleVehicles = (vehicles, orderWeight) => {
+  if (!Array.isArray(vehicles)) return [];
+  const minWeight = Number(orderWeight) || 0;
+  return vehicles.filter(
+    (v) => Boolean(v && v.is_available) && Number(v && v.capacity_kg) >= minWeight
+  );
+};
