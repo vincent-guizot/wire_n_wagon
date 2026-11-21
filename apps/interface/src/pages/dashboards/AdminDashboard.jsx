@@ -3,8 +3,20 @@ import orderService from '../../api/services/orderService';
 import StatusBadge from '../../components/StatusBadge';
 import WaybillModal from '../../components/WaybillModal';
 import ReceiptModal from '../../components/ReceiptModal';
-import { formatDate } from '../../helpers/formatters';
-import { CheckCircle, FileText, Search, RotateCcw, Shield, Printer, Receipt } from 'lucide-react';
+import { formatDate, formatCurrency } from '../../helpers/formatters';
+import {
+  CheckCircle,
+  FileText,
+  Search,
+  RotateCcw,
+  Shield,
+  Printer,
+  Receipt,
+  LifeBuoy,
+  Coins,
+  AlertTriangle,
+  X
+} from 'lucide-react';
 
 export default function AdminDashboard() {
   const [orders, setOrders] = useState([]);
@@ -13,6 +25,13 @@ export default function AdminDashboard() {
   const [success, setSuccess] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Active Tab: 'orders' | 'cashier' | 'helpdesk'
+  const [activeTab, setActiveTab] = useState('orders');
+
+  // Payment Verification with Payment Method state
+  const [verifyingOrder, setVerifyingOrder] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState('Tunai Gulden Stasiun (Cash Currency)');
 
   // Issue modal state
   const [activeIssueOrder, setActiveIssueOrder] = useState(null);
@@ -45,6 +64,21 @@ export default function AdminDashboard() {
     try {
       const res = await orderService.verifyPayment(orderId);
       setSuccess(res.message || 'Payment verified successfully!');
+      fetchAllOrders();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to verify payment');
+    }
+  };
+
+  const handleConfirmVerifyPayment = async (e) => {
+    e.preventDefault();
+    if (!verifyingOrder) return;
+    setError('');
+    setSuccess('');
+    try {
+      await orderService.verifyPayment(verifyingOrder.id);
+      setSuccess(`Pembayaran resi ${verifyingOrder.receipt_number} disahkan melalui metode: ${paymentMethod}!`);
+      setVerifyingOrder(null);
       fetchAllOrders();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to verify payment');
@@ -93,6 +127,12 @@ export default function AdminDashboard() {
     return matchesFilter && matchesSearch;
   });
 
+  // Derived metrics for Cashier & Helpdesk
+  const ordersWithIssues = orders.filter((o) => !!o.issue_notes);
+  const paidOrders = orders.filter((o) => o.is_paid);
+  const totalPaidRevenue = paidOrders.reduce((sum, o) => sum + (o.price || 0), 0);
+  const pendingPaymentOrders = orders.filter((o) => !o.is_paid && o.status === 'Pending');
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 font-serif">
       {/* Page Title */}
@@ -124,7 +164,43 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* Filter and Search Bar */}
+      {/* Navigation Tabs */}
+      <div className="flex border-b-2 border-[#caa455] mb-6">
+        <button
+          onClick={() => setActiveTab('orders')}
+          className={`px-5 py-2.5 font-heading text-xs font-bold uppercase tracking-wider transition cursor-pointer border-t-2 border-x-2 rounded-t-md ${
+            activeTab === 'orders'
+              ? 'bg-[#0e271f] text-[#ecd89f] border-[#caa455]'
+              : 'bg-white/60 text-[#735e46] border-transparent hover:bg-white'
+          }`}
+        >
+          Master Order Ledger ({orders.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('cashier')}
+          className={`px-5 py-2.5 font-heading text-xs font-bold uppercase tracking-wider transition cursor-pointer border-t-2 border-x-2 rounded-t-md ml-2 ${
+            activeTab === 'cashier'
+              ? 'bg-[#0e271f] text-[#ecd89f] border-[#caa455]'
+              : 'bg-white/60 text-[#735e46] border-transparent hover:bg-white'
+          }`}
+        >
+          Buku Kas Kasir Stasiun ({paidOrders.length} Lunas)
+        </button>
+        <button
+          onClick={() => setActiveTab('helpdesk')}
+          className={`px-5 py-2.5 font-heading text-xs font-bold uppercase tracking-wider transition cursor-pointer border-t-2 border-x-2 rounded-t-md ml-2 ${
+            activeTab === 'helpdesk'
+              ? 'bg-[#0e271f] text-[#ecd89f] border-[#caa455]'
+              : 'bg-white/60 text-[#735e46] border-transparent hover:bg-white'
+          }`}
+        >
+          Depo Warta Pengaduan ({ordersWithIssues.length})
+        </button>
+      </div>
+
+      {activeTab === 'orders' && (
+        <>
+          {/* Filter and Search Bar */}
       <div
         className="border-2 border-[#cfc1a5] bg-[#fbf9f4] rounded-lg p-4 mb-6 shadow-xs flex flex-wrap items-center justify-between gap-4"
         style={{ backgroundImage: `url('/parchment-paper.png')`, backgroundSize: 'cover' }}
@@ -265,7 +341,10 @@ export default function AdminDashboard() {
 
                         {order.status === 'Pending' && !order.is_paid && (
                           <button
-                            onClick={() => handleVerifyPayment(order.id)}
+                            onClick={() => {
+                              setVerifyingOrder(order);
+                              setPaymentMethod('Tunai Gulden Stasiun (Cash Currency)');
+                            }}
                             className="px-2.5 py-1 bg-gradient-to-b from-[#136336] to-[#0c4023] text-white rounded text-[11px] font-bold flex items-center gap-1 shadow transition cursor-pointer"
                           >
                             <CheckCircle className="w-3.5 h-3.5 text-[#a7f3d0]" />
@@ -301,6 +380,284 @@ export default function AdminDashboard() {
           </table>
         </div>
       </div>
+        </>
+      )}
+
+      {/* Tab 2: Cashier Register Ledger */}
+      {activeTab === 'cashier' && (
+        <div className="space-y-6">
+          {/* Cashier Metric Highlights */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div
+              className="bg-[#fdfbf6] border-2 border-[#cfc1a5] p-5 rounded-lg shadow-sm"
+              style={{ backgroundImage: `url('/parchment-paper.png')`, backgroundSize: 'cover' }}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono text-[#735e46] uppercase font-bold">Total Kas Masuk Lunas</span>
+                <Coins className="w-4 h-4 text-[#853c12]" />
+              </div>
+              <div className="text-2xl font-bold font-heading text-[#784315] mt-1">
+                {formatCurrency(totalPaidRevenue)}
+              </div>
+              <span className="text-[11px] text-[#85735c] italic">Dari {paidOrders.length} transaksi disahkan</span>
+            </div>
+
+            <div
+              className="bg-[#fdfbf6] border-2 border-[#cfc1a5] p-5 rounded-lg shadow-sm"
+              style={{ backgroundImage: `url('/parchment-paper.png')`, backgroundSize: 'cover' }}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono text-[#735e46] uppercase font-bold">Menunggu Verifikasi Kasir</span>
+                <Receipt className="w-4 h-4 text-[#1b5087]" />
+              </div>
+              <div className="text-2xl font-bold font-heading text-[#1b5087] mt-1">
+                {pendingPaymentOrders.length} Order
+              </div>
+              <span className="text-[11px] text-[#85735c] italic">Perlu disahkan di meja kasir</span>
+            </div>
+
+            <div
+              className="bg-[#fdfbf6] border-2 border-[#cfc1a5] p-5 rounded-lg shadow-sm"
+              style={{ backgroundImage: `url('/parchment-paper.png')`, backgroundSize: 'cover' }}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono text-[#735e46] uppercase font-bold">Metode Resmi Diterima</span>
+                <Shield className="w-4 h-4 text-[#136336]" />
+              </div>
+              <div className="text-sm font-bold font-heading text-[#136336] mt-2">
+                Tunai · Wesel Pos · Cek DJB
+              </div>
+              <span className="text-[11px] text-[#85735c] italic">Stempel perbendaharaan sah</span>
+            </div>
+          </div>
+
+          {/* Paid Transactions Register */}
+          <div className="rounded-lg shadow-md overflow-hidden">
+            <div className="bg-[#0e271f] text-[#ecd89f] border-2 border-[#caa455] p-3 sm:p-3.5 flex items-center justify-between rounded-t-lg shadow-sm">
+              <div className="flex items-center gap-2.5">
+                <Receipt className="w-5 h-5 text-[#ecd89f]" />
+                <h2 className="font-heading font-bold text-sm sm:text-base tracking-wider uppercase text-[#fff0c9]">
+                  REGISTER BUKU KAS KASIR STASIUN (LUNAS)
+                </h2>
+              </div>
+              <button
+                onClick={fetchAllOrders}
+                className="text-xs font-mono font-bold text-[#ecd89f] hover:text-white flex items-center gap-1 transition cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Refresh Kas</span>
+              </button>
+            </div>
+
+            <div
+              className="border-x-2 border-b-2 border-[#cfc1a5] bg-[#fbf9f4] p-5 sm:p-6 rounded-b-lg overflow-x-auto"
+              style={{ backgroundImage: `url('/parchment-paper.png')`, backgroundSize: 'cover' }}
+            >
+              <table className="w-full text-left text-xs font-serif">
+                <thead className="bg-[#ebdcc4] text-[#3a2211] font-mono text-[11px] uppercase border-b border-[#cca663]">
+                  <tr>
+                    <th className="py-2.5 px-4">No. Resi Waybill</th>
+                    <th className="py-2.5 px-4">Saudagar / Merchant</th>
+                    <th className="py-2.5 px-4">Kargo & Berat</th>
+                    <th className="py-2.5 px-4">Nominal Disahkan</th>
+                    <th className="py-2.5 px-4">Status & Waktu</th>
+                    <th className="py-2.5 px-4 text-right">Kuitansi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#dfd4bf]">
+                  {paidOrders.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" className="py-8 text-center text-[#735e46] italic">
+                        Belum ada transaksi pembayaran yang disahkan.
+                      </td>
+                    </tr>
+                  ) : (
+                    paidOrders.map((order) => (
+                      <tr key={order.id} className="hover:bg-white/60">
+                        <td className="py-3 px-4 font-mono font-bold text-[#784315]">{order.receipt_number}</td>
+                        <td className="py-3 px-4">{order.client?.username} ({order.client?.email})</td>
+                        <td className="py-3 px-4">{order.item_name} ({order.weight_kg} kg)</td>
+                        <td className="py-3 px-4 font-mono font-bold text-[#136336]">
+                          {formatCurrency(order.price || 0)}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="px-2 py-0.5 bg-[#e6f8ee] text-[#136336] rounded font-mono text-[10px] font-bold border border-[#7ed49d]">
+                            ✓ Lunas Kasir
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            onClick={() => setViewingReceipt(order)}
+                            className="px-2.5 py-1 bg-[#fff8ea] hover:bg-[#faebd0] text-[#784315] rounded text-[11px] font-bold border border-[#cca663] cursor-pointer shadow-2xs inline-flex items-center gap-1"
+                          >
+                            <Receipt className="w-3.5 h-3.5 text-[#853c12]" />
+                            <span>Cetak Kuitansi</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 3: Helpdesk & Incident Tickets */}
+      {activeTab === 'helpdesk' && (
+        <div className="rounded-lg shadow-md overflow-hidden">
+          <div className="bg-[#0e271f] text-[#ecd89f] border-2 border-[#caa455] p-3 sm:p-3.5 flex items-center justify-between rounded-t-lg shadow-sm">
+            <div className="flex items-center gap-2.5">
+              <LifeBuoy className="w-5 h-5 text-[#ecd89f]" />
+              <h2 className="font-heading font-bold text-sm sm:text-base tracking-wider uppercase text-[#fff0c9]">
+                DEPO WARTA PENGADUAN & KELUHAN STASIUN ({ordersWithIssues.length})
+              </h2>
+            </div>
+            <button
+              onClick={fetchAllOrders}
+              className="text-xs font-mono font-bold text-[#ecd89f] hover:text-white flex items-center gap-1 transition cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Refresh Tiket</span>
+            </button>
+          </div>
+
+          <div
+            className="border-x-2 border-b-2 border-[#cfc1a5] bg-[#fbf9f4] p-5 sm:p-6 rounded-b-lg space-y-4"
+            style={{ backgroundImage: `url('/parchment-paper.png')`, backgroundSize: 'cover' }}
+          >
+            {ordersWithIssues.length === 0 ? (
+              <div className="text-xs font-mono text-[#735e46] italic p-6 bg-white/70 rounded border border-[#dfd4bf] text-center">
+                ✓ Tidak ada catatan kendala rute atau keluhan aktif saat ini. Seluruh stasiun beroperasi normal.
+              </div>
+            ) : (
+              ordersWithIssues.map((order) => {
+                const isCourierIncident = (order.issue_notes || '').includes('Kendala Rute');
+                const isSupervisorRevision = (order.issue_notes || '').includes('Revisi Lapangan');
+
+                return (
+                  <div
+                    key={order.id}
+                    className="p-4 bg-white/95 rounded border-2 border-[#d5c7ad] shadow-xs space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5dcce] pb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-sm text-[#784315]">{order.receipt_number}</span>
+                        <span className="text-xs text-stone-600 font-mono">
+                          Merchant: <strong>{order.client?.username}</strong> | Kargo: {order.item_name}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {isCourierIncident && (
+                          <span className="px-2 py-0.5 bg-[#fdeeed] text-[#8c1d18] rounded font-mono text-[10px] font-bold border border-[#f7a29e]">
+                            🚨 Insiden Kurir
+                          </span>
+                        )}
+                        {isSupervisorRevision && (
+                          <span className="px-2 py-0.5 bg-[#fff8e7] text-[#853c12] rounded font-mono text-[10px] font-bold border border-[#cca663]">
+                            ⚠️ Revisi Supervisor
+                          </span>
+                        )}
+                        {!isCourierIncident && !isSupervisorRevision && (
+                          <span className="px-2 py-0.5 bg-[#eff6ff] text-[#1b5087] rounded font-mono text-[10px] font-bold border border-[#93c5fd]">
+                            📝 Catatan Stasiun
+                          </span>
+                        )}
+                        <StatusBadge status={order.status} />
+                      </div>
+                    </div>
+
+                    <div className="p-3 bg-[#fdfbf6] rounded border border-[#dfd4bf] text-xs font-serif whitespace-pre-line text-[#3d2c1c]">
+                      {order.issue_notes}
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        onClick={() => {
+                          setActiveIssueOrder(order);
+                          setIssueNotes(order.issue_notes || '');
+                        }}
+                        className="px-3 py-1.5 bg-[#ebdcc4] hover:bg-[#decbb1] text-[#4d3a24] rounded text-xs font-bold border border-[#caa455] cursor-pointer flex items-center gap-1.5"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-[#853c12]" />
+                        <span>Tanggapi / Perbarui Tiket</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Payment Method Verification Modal */}
+      {verifyingOrder && (
+        <div className="fixed inset-0 bg-[#0e1612]/75 backdrop-blur-2xs flex items-center justify-center p-4 z-50">
+          <div
+            className="bg-[#fdfbf6] border-4 border-[#136336] rounded-lg max-w-md w-full p-6 shadow-2xl space-y-4"
+            style={{ backgroundImage: `url('/parchment-paper.png')`, backgroundSize: 'cover' }}
+          >
+            <div className="border-b border-[#d8caba] pb-3 flex items-start justify-between">
+              <div>
+                <h3 className="text-xl font-heading font-bold text-[#136336] tracking-wide">
+                  PENGESAHAN KASIR PEMBAYARAN
+                </h3>
+                <p className="text-xs text-[#735e46] font-mono mt-0.5">
+                  Resi: <strong className="text-[#853c12]">{verifyingOrder.receipt_number}</strong>
+                </p>
+              </div>
+              <button
+                onClick={() => setVerifyingOrder(null)}
+                className="text-stone-400 hover:text-stone-700 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmVerifyPayment} className="space-y-4">
+              <div className="p-3 bg-white/90 rounded border border-[#dfd4bf] text-xs space-y-1">
+                <div><strong>Merchant:</strong> {verifyingOrder.client?.username}</div>
+                <div><strong>Kargo:</strong> {verifyingOrder.item_name} ({verifyingOrder.weight_kg} kg)</div>
+                <div><strong>Rute:</strong> {verifyingOrder.origin} &rarr; {verifyingOrder.destination}</div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#4d3a24] uppercase tracking-wider mb-1 font-mono">
+                  METODE PEMBAYARAN RESMI STASIUN:
+                </label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className="w-full px-3 py-2 bg-white border border-[#c5b597] rounded text-xs text-[#241c14] font-serif shadow-inner"
+                >
+                  <option value="Tunai Gulden Stasiun (Cash Currency)">Tunai Gulden Stasiun (Cash Currency)</option>
+                  <option value="Wesel Pos Telegraf (Postwissel Telegraph)">Wesel Pos Telegraf (Postwissel Telegraph)</option>
+                  <option value="Cek Kolonial De Javasche Bank">Cek Kolonial De Javasche Bank</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#d8caba]">
+                <button
+                  type="button"
+                  onClick={() => setVerifyingOrder(null)}
+                  className="px-4 py-2 text-xs font-semibold text-[#4d3a24] bg-[#ebdcc4] hover:bg-[#decbb1] rounded border border-[#caa455] cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 text-xs font-heading font-bold uppercase tracking-wider bg-gradient-to-b from-[#136336] to-[#0c4023] text-white rounded border border-[#caa455] shadow flex items-center gap-1.5 cursor-pointer"
+                >
+                  <CheckCircle className="w-3.5 h-3.5 text-[#a7f3d0]" />
+                  <span>Sahkan Pembayaran Kasir</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Issue Modal */}
       {activeIssueOrder && (
