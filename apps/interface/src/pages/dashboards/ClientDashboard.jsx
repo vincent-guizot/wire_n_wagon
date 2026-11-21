@@ -3,7 +3,7 @@ import orderService from '../../api/services/orderService';
 import accService from '../../api/services/accService';
 import StatusBadge, { ProgressStepper } from '../../components/StatusBadge';
 import WaybillModal from '../../components/WaybillModal';
-import { formatDate } from '../../helpers/formatters';
+import { formatDate, formatCurrency } from '../../helpers/formatters';
 import { ROUTE_TYPES } from '../../constants';
 import {
   Package,
@@ -15,8 +15,19 @@ import {
   ArrowRight,
   Printer,
   Search,
-  FileText
+  FileText,
+  Star,
+  X
 } from 'lucide-react';
+
+const HISTORICAL_STATIONS = [
+  'Stasiun Pusat Batavia (Weltevreden Terminus)',
+  'Depo Uap Buitenzorg (Station Buitenzorg)',
+  'Dermaga Priangan (Bandung Freight Pier)',
+  'Pos Kawat Cheribon (Cirebon Telegraph Depot)',
+  'Galangan Kapal Semarang (Semarang Harbor)',
+  'Stasiun Ujung Soerabaja (Surabaya Eastern Depot)'
+];
 
 export default function ClientDashboard() {
   const [orders, setOrders] = useState([]);
@@ -25,6 +36,19 @@ export default function ClientDashboard() {
   const [success, setSuccess] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
+
+  // Reviews state (persisted in localStorage)
+  const [reviews, setReviews] = useState(() => {
+    try {
+      const saved = localStorage.getItem('wire_n_wagon_reviews');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [activeReviewOrder, setActiveReviewOrder] = useState(null);
+  const [starRating, setStarRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
 
   // New Order Form state
   const [origin, setOrigin] = useState('');
@@ -120,6 +144,31 @@ export default function ClientDashboard() {
       setIsSubmittingProof(false);
     }
   };
+
+  const handleSaveReview = (e) => {
+    e.preventDefault();
+    if (!activeReviewOrder) return;
+    const newReviews = {
+      ...reviews,
+      [activeReviewOrder.id]: {
+        rating: starRating,
+        comment: reviewComment.trim(),
+        date: new Date().toISOString()
+      }
+    };
+    setReviews(newReviews);
+    try {
+      localStorage.setItem('wire_n_wagon_reviews', JSON.stringify(newReviews));
+    } catch {}
+    setSuccess('Warta ulasan kepuasan kargo berhasil disimpan!');
+    setActiveReviewOrder(null);
+  };
+
+  const parsedWeight = parseInt(weightKg, 10) || 0;
+  const estimatedPrice =
+    routeType === 'in_city'
+      ? 15000 + parsedWeight * 2000
+      : 45000 + parsedWeight * 3500;
 
   const filteredOrders = orders.filter((o) => {
     const matchesFilter = filterStatus === 'ALL' || o.status === filterStatus;
@@ -239,9 +288,10 @@ export default function ClientDashboard() {
                 <input
                   type="text"
                   required
+                  list="historical-stations"
                   value={origin}
                   onChange={(e) => setOrigin(e.target.value)}
-                  placeholder="e.g. Kota A - Stasiun Pusat"
+                  placeholder="Pilih atau ketik stasiun asal..."
                   className="w-full px-3 py-2 bg-[#ffffff]/90 border border-[#c5b597] rounded text-sm text-[#241c14] focus:ring-2 focus:ring-[#853c12] focus:outline-none shadow-2xs font-serif"
                 />
               </div>
@@ -253,11 +303,34 @@ export default function ClientDashboard() {
                 <input
                   type="text"
                   required
+                  list="historical-stations"
                   value={destination}
                   onChange={(e) => setDestination(e.target.value)}
-                  placeholder="e.g. Kota B - Pelabuhan Sungai"
+                  placeholder="Pilih atau ketik stasiun tujuan..."
                   className="w-full px-3 py-2 bg-[#ffffff]/90 border border-[#c5b597] rounded text-sm text-[#241c14] focus:ring-2 focus:ring-[#853c12] focus:outline-none shadow-2xs font-serif"
                 />
+              </div>
+
+              {/* Datalist for Historical 1900s Stations */}
+              <datalist id="historical-stations">
+                {HISTORICAL_STATIONS.map((st) => (
+                  <option key={st} value={st} />
+                ))}
+              </datalist>
+
+              {/* Live Tariff Estimator */}
+              <div className="p-3 bg-[#fffcf5] border-2 border-dashed border-[#caa455] rounded space-y-1">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="text-[#735e46] font-bold uppercase text-[10px]">
+                    SIMULASI ESTIMASI TARIF AWAL:
+                  </span>
+                  <strong className="text-sm font-heading text-[#784315]">
+                    {parsedWeight > 0 ? formatCurrency(estimatedPrice) : 'Rp 0'}
+                  </strong>
+                </div>
+                <p className="text-[10px] text-[#735e46] italic font-serif leading-tight">
+                  *Estimasi berbasis rute {routeType === 'in_city' ? 'Dalam Kota (In-City)' : 'Antar Kota (Inter-City)'} + beban {parsedWeight} kg. Tarif final akan ditentukan Manajer sesuai kapasitas armada.
+                </p>
               </div>
 
               <div className="pt-2">
@@ -398,6 +471,19 @@ export default function ClientDashboard() {
                       </div>
                     )}
 
+                    {/* Customer Review Snippet */}
+                    {reviews[order.id] && (
+                      <div className="p-2.5 bg-[#fffcf5] border border-[#dfd4bf] rounded flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-2">
+                          <div className="flex text-[#d98214] text-sm">
+                            {'★'.repeat(reviews[order.id].rating)}{'☆'.repeat(5 - reviews[order.id].rating)}
+                          </div>
+                          <span className="italic text-stone-700">"{reviews[order.id].comment}"</span>
+                        </div>
+                        <span className="text-[10px] font-mono text-stone-400">Ulasan Klien Tercatat</span>
+                      </div>
+                    )}
+
                     {/* Confirmation Check & Actions Bar */}
                     <div className="pt-2 flex flex-wrap items-center justify-between gap-3 text-xs">
                       <div>
@@ -427,6 +513,21 @@ export default function ClientDashboard() {
                           <Printer className="w-3.5 h-3.5 text-[#853c12]" />
                           <span>Surat Jalan</span>
                         </button>
+
+                        {order.status === 'Completed' && (
+                          <button
+                            onClick={() => {
+                              setActiveReviewOrder(order);
+                              setStarRating(reviews[order.id]?.rating || 5);
+                              setReviewComment(reviews[order.id]?.comment || '');
+                            }}
+                            className="px-3 py-1.5 text-xs text-[#853c12] bg-[#fffcf5] hover:bg-[#fff7ea] border border-[#cca663] rounded font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                            title="Tulis Warta Ulasan & Kepuasan Pelanggan"
+                          >
+                            <Star className="w-3.5 h-3.5 text-[#d98214] fill-[#d98214]" />
+                            <span>{reviews[order.id] ? `Ulasan: ${reviews[order.id].rating}★` : 'Ulas Ekspedisi'}</span>
+                          </button>
+                        )}
 
                         {order.status === 'Pending' && (
                           <button
@@ -515,6 +616,104 @@ export default function ClientDashboard() {
                   className="px-4 py-2 text-xs font-heading font-bold uppercase tracking-wider bg-gradient-to-b from-[#873e16] to-[#59260a] text-[#fff0cf] rounded border border-[#caa455] shadow transition cursor-pointer disabled:opacity-60"
                 >
                   {isSubmittingProof ? 'Transmitting...' : 'Submit Bukti & ACC'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Telegram Customer Review Modal */}
+      {activeReviewOrder && (
+        <div className="fixed inset-0 bg-[#0e1612]/75 backdrop-blur-2xs flex items-center justify-center p-4 z-50">
+          <div
+            className="bg-[#fdfbf6] border-4 border-[#3d2c1c] rounded-lg max-w-md w-full p-6 sm:p-7 shadow-2xl space-y-4"
+            style={{
+              backgroundImage: `url('/parchment-paper.png')`,
+              backgroundSize: 'cover'
+            }}
+          >
+            <div className="border-b border-[#d8caba] pb-3 flex items-start justify-between">
+              <div>
+                <h3 className="text-xl font-heading font-bold text-[#21170d] tracking-wide">
+                  WARTA ULASAN & KEPUASAN SAUDAGAR
+                </h3>
+                <p className="text-xs text-[#735e46] font-mono mt-0.5">
+                  Waybill: <strong className="text-[#853c12]">{activeReviewOrder.receipt_number}</strong>
+                </p>
+              </div>
+              <button
+                onClick={() => setActiveReviewOrder(null)}
+                className="text-stone-400 hover:text-stone-700 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveReview} className="space-y-4">
+              <div>
+                <label className="block text-[11px] font-bold text-[#4d3a24] uppercase tracking-wider mb-1.5 font-mono">
+                  TINGKAT KEPUASAN PELAYANAN:
+                </label>
+                <div className="flex items-center gap-2">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      type="button"
+                      key={star}
+                      onClick={() => setStarRating(star)}
+                      className="p-1 cursor-pointer transition hover:scale-110"
+                    >
+                      <Star
+                        className={`w-6 h-6 ${
+                          star <= starRating
+                            ? 'text-[#d98214] fill-[#d98214]'
+                            : 'text-stone-300'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                  <span className="text-xs font-mono font-bold text-[#735e46] ml-2">
+                    {starRating === 5
+                      ? '5/5 (Sangat Memuaskan)'
+                      : starRating === 4
+                      ? '4/5 (Memuaskan)'
+                      : starRating === 3
+                      ? '3/5 (Cukup)'
+                      : starRating === 2
+                      ? '2/5 (Kurang)'
+                      : '1/5 (Mengecewakan)'}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#4d3a24] uppercase tracking-wider mb-1 font-mono">
+                  PESAN TELEGRAM / TESTIMONI EKSPEDISI:
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder="Ketik ulasan pengiriman kargo, kondisi segel peti, atau ketepatan waktu armada..."
+                  className="w-full px-3 py-2 bg-white/90 border border-[#c5b597] rounded text-xs text-[#241c14] font-serif shadow-inner focus:ring-1 focus:ring-[#853c12]"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#d8caba]">
+                <button
+                  type="button"
+                  onClick={() => setActiveReviewOrder(null)}
+                  className="px-4 py-2 text-xs font-semibold text-[#4d3a24] bg-[#ebdcc4] hover:bg-[#decbb1] rounded border border-[#caa455] cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-heading font-bold uppercase tracking-wider bg-gradient-to-b from-[#873e16] to-[#59260a] text-[#fff0cf] rounded border border-[#caa455] shadow flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Star className="w-3.5 h-3.5 text-[#ffd885] fill-[#ffd885]" />
+                  <span>Kirim Warta Ulasan</span>
                 </button>
               </div>
             </form>
