@@ -1,0 +1,14 @@
+:root {
+  --ww-bg: #f5f1ea;
+  --ww-surface: #fdfbf6;
+  --ww-surface-muted: #fafaf9;
+  --ww-border: #d6d3d1;
+  --ww-brand: #853c12;
+  --ww-brand-dark: #59260a;
+  --ww-gold: #b58c42;
+  --ww-ink: #1c140d;
+  --ww-ink-muted: #735e46;
+  --ww-success: #16a34a;
+  --ww-danger: #991b1b;
+  --ww-warning: #d97706;
+}

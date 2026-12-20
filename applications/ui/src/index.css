@@ -1,0 +1,51 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+
+@layer base {
+  body {
+    background-color: var(--ww-bg);
+    color: var(--ww-ink);
+    font-family: 'Newsreader', serif;
+  }
+
+  h1, h2, h3, h4, .font-heading {
+    font-family: 'Cinzel', serif;
+    letter-spacing: 0.05em;
+  }
+
+  code, pre, .font-telegraph, .font-mono {
+    font-family: 'Courier Prime', monospace;
+  }
+}
+
+.parchment-card {
+  background: var(--ww-surface-muted);
+  border: 1px solid var(--ww-border);
+  box-shadow: 2px 2px 0px rgba(120, 53, 15, 0.15), inset 0 0 10px rgba(0, 0, 0, 0.02);
+}
+
+.telegraph-receipt {
+  border: 2px dashed #78350f;
+  background-color: #fffbeb;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  header, footer, nav, .no-print {
+    display: none !important;
+  }
+  .printable-document {
+    box-shadow: none !important;
+    border: 2px solid #000000 !important;
+    background-image: none !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 16px !important;
+    margin: 0 !important;
+  }
+}
