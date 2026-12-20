@@ -1,6 +1,12 @@
 'use strict';
+
 const { Model } = require('sequelize');
-const { hashPassword } = require('../helpers/bcrypt');
+const bcrypt = require('bcryptjs');
+
+const hashIfNeeded = (password) => {
+  if (!password || /^\$2[aby]\$/.test(password)) return password;
+  return bcrypt.hashSync(password, 10);
+};
 
 module.exports = (sequelize, DataTypes) => {
   class User extends Model {
@@ -14,40 +20,38 @@ module.exports = (sequelize, DataTypes) => {
 
   User.init(
     {
+      id: {
+        type: DataTypes.UUID,
+        defaultValue: DataTypes.UUIDV4,
+        primaryKey: true,
+      },
       username: {
-        type: DataTypes.STRING,
+        type: DataTypes.STRING(100),
         allowNull: false,
-        unique: {
-          msg: 'Username already in use'
-        },
+        unique: { msg: 'Username already in use' },
         validate: {
           notEmpty: { msg: 'Username cannot be empty' },
-          notNull: { msg: 'Username is required' }
-        }
+          notNull: { msg: 'Username is required' },
+        },
       },
       email: {
-        type: DataTypes.STRING,
+        type: DataTypes.STRING(255),
         allowNull: false,
-        unique: {
-          msg: 'Email already in use'
-        },
+        unique: { msg: 'Email already in use' },
         validate: {
           isEmail: { msg: 'Invalid email format' },
           notEmpty: { msg: 'Email cannot be empty' },
-          notNull: { msg: 'Email is required' }
-        }
+          notNull: { msg: 'Email is required' },
+        },
       },
       password: {
-        type: DataTypes.STRING,
+        type: DataTypes.STRING(255),
         allowNull: false,
         validate: {
           notEmpty: { msg: 'Password cannot be empty' },
           notNull: { msg: 'Password is required' },
-          len: {
-            args: [6, 100],
-            msg: 'Password must be between 6 and 100 characters'
-          }
-        }
+          len: { args: [3, 100], msg: 'Password must be between 3 and 100 characters' },
+        },
       },
       role: {
         type: DataTypes.ENUM('client', 'courier', 'admin', 'supervisor', 'manager', 'owner'),
@@ -56,28 +60,30 @@ module.exports = (sequelize, DataTypes) => {
         validate: {
           isIn: {
             args: [['client', 'courier', 'admin', 'supervisor', 'manager', 'owner']],
-            msg: 'Role must be one of: client, courier, admin, supervisor, manager, owner'
-          }
-        }
-      }
+            msg: 'Role must be one of: client, courier, admin, supervisor, manager, owner',
+          },
+        },
+      },
     },
     {
       sequelize,
       modelName: 'User',
-      tableName: 'Users',
+      tableName: 'users',
+      underscored: true,
+      timestamps: true,
+      createdAt: 'createdAt',
+      updatedAt: 'updatedAt',
       hooks: {
         beforeCreate: (user) => {
-          if (user.password) {
-            user.password = hashPassword(user.password);
-          }
+          user.email = user.email.toLowerCase().trim();
+          user.password = hashIfNeeded(user.password);
         },
         beforeUpdate: (user) => {
-          if (user.changed('password')) {
-            user.password = hashPassword(user.password);
-          }
-        }
-      }
-    }
+          if (user.changed('email')) user.email = user.email.toLowerCase().trim();
+          if (user.changed('password')) user.password = hashIfNeeded(user.password);
+        },
+      },
+    },
   );
 
   return User;
