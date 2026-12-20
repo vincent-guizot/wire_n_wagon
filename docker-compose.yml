@@ -2,47 +2,51 @@ name: app-web-wire-wagon
 
 services:
   db:
-    image: postgres:16-alpine
+    profiles: ["db"]
+    image: postgres:17-alpine
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
       POSTGRES_DB: wire_n_wagon_dev
     ports:
-      - "1000:5432"
+      - "${PORT_DB:-2350}:5432"
     volumes:
-      - wire_wagon_db_data:/var/lib/postgresql/data
+      - wire_wagon_pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d wire_n_wagon_dev"]
       interval: 5s
-      timeout: 5s
+      timeout: 3s
       retries: 10
       start_period: 20s
     restart: unless-stopped
 
   api:
+    profiles: ["api"]
     build:
-      context: ./apps/api
+      context: ./applications/api
     environment:
-      NODE_ENV: development
-      DOCKER_ENV: "true"
-      PORT: 3000
-      DATABASE_URL: postgres://postgres:admin@db:5432/wire_n_wagon_dev
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: ${PORT_API:-3550}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:admin@db:5432/wire_n_wagon_dev}
+      DIRECT_URL: ${DIRECT_URL:-postgresql://postgres:admin@db:5432/wire_n_wagon_dev}
+      JWT_SECRET: ${JWT_SECRET:-wire-n-wagon-local-dev-secret-change-me-32chars}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5050}
     ports:
-      - "3550:3000"
+      - "${PORT_API:-3550}:${PORT_API:-3550}"
     depends_on:
       db:
         condition: service_healthy
     restart: unless-stopped
 
-  interface:
+  ui:
+    profiles: ["ui"]
     build:
-      context: ./apps/interface
+      context: ./applications/ui
     ports:
-      - "5050:80"
+      - "${PORT_UI:-5050}:80"
     depends_on:
       - api
     restart: unless-stopped
 
 volumes:
-  wire_wagon_db_data:
-
+  wire_wagon_pgdata:

@@ -1,0 +1,22 @@
+{
+  "name": "wire-n-wagon",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Wire & Wagon - 1900s Logistics & Expedition Management System",
+  "scripts": {
+    "install:all": "npm --prefix applications/api install && npm --prefix applications/ui install",
+    "dev:api": "npm --prefix applications/api run dev",
+    "dev:ui": "npm --prefix applications/ui run dev",
+    "build:api": "npm --prefix applications/api run build",
+    "build:ui": "npm --prefix applications/ui run build",
+    "build": "npm run build:api && npm run build:ui",
+    "typecheck": "npm --prefix applications/api run typecheck && npm --prefix applications/ui run typecheck",
+    "lint": "npm --prefix applications/api run lint && npm --prefix applications/ui run lint",
+    "test": "npm --prefix applications/api test && npm --prefix applications/ui test",
+    "db:create": "npm --prefix applications/api run db:create",
+    "db:migrate": "npm --prefix applications/api run db:migrate",
+    "db:seed": "npm --prefix applications/api run db:seed",
+    "db:setup": "npm --prefix applications/api run db:setup",
+    "db:reset": "npm --prefix applications/api run db:reset"
+  }
+}

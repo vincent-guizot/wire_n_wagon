@@ -1,6 +1,10 @@
 node_modules/
-.env
-*.log
-.DS_Store
-.forgeguard/
 dist/
+coverage/
+*.log
+*.sqlite
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
