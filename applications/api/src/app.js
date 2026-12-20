@@ -32,7 +32,9 @@ export function createApp({ env = loadEnv(), checkDatabase = pingDatabase } = {}
   app.use(express.urlencoded({ extended: true }));
 
   if (env.SWAGGER_ENABLED) {
-    app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(buildOpenApi({ name: env.APP_NAME, version: env.APP_VERSION })));
+    const openApiDoc = buildOpenApi({ name: env.APP_NAME, version: env.APP_VERSION });
+    app.get('/api/docs.json', (_req, res) => res.json(openApiDoc));
+    app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiDoc));
   }
 
   app.use('/api', identify(env.JWT_SECRET));

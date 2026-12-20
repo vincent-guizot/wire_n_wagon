@@ -306,4 +306,28 @@ describe('Wire & Wagon API — Full Contract, 5 Mandatory Seed Users & 6-Role Ex
     assert.equal(tracked.body.data.status, 'Completed');
     assert.equal('client' in tracked.body.data, false);
   });
+
+  test('GET /api/docs.json exposes complete OpenAPI 3.0 request and response schemas for every endpoint', async () => {
+    const res = await call('GET', '/docs.json');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.openapi, '3.0.3');
+    assert.ok(Object.keys(res.body.paths).length >= 25);
+    assert.ok(Object.keys(res.body.components.schemas).length >= 20);
+
+    const bodyOptional = new Set([
+      'PATCH /orders/{id}/cancel',
+      'PATCH /acc/{orderId}/supervisor-verify',
+      'PATCH /acc/{orderId}/manager-finalize',
+    ]);
+    for (const [routePath, methods] of Object.entries(res.body.paths)) {
+      for (const [method, op] of Object.entries(methods)) {
+        const key = `${method.toUpperCase()} ${routePath}`;
+        const successResp = op.responses['200'] || op.responses['201'];
+        assert.ok(successResp?.content?.['application/json']?.schema, `Missing response schema on ${key}`);
+        if (['post', 'put', 'patch'].includes(method) && !bodyOptional.has(key)) {
+          assert.ok(op.requestBody?.content?.['application/json']?.schema, `Missing requestBody schema on ${key}`);
+        }
+      }
+    }
+  });
 });
