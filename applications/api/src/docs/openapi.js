@@ -83,7 +83,7 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
       title: `${name} API`,
       version,
       description:
-        '1900s Logistics & Expedition Management API (Contract Kit 1.4.0). Complete request/response schemas with the 6-key response envelope (`success`, `message`, `data`, `meta`, `error`, `requestId`), UUID primary keys, dual-proof ACC workflow, and role-based access control.',
+        '1900s Logistics & Expedition Management API. Complete request/response schemas with the standardized 6-key response envelope (`success`, `message`, `data`, `meta`, `error`, `requestId`), UUID primary keys, dual-proof ACC workflow, and role-based access control.',
     },
     servers: [{ url: '/api', description: 'API Base Path' }],
     tags: [

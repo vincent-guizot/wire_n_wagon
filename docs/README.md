@@ -1,6 +1,6 @@
 # Wire & Wagon — Dokumentasi Arsitektur & Spesifikasi API
 
-Dokumentasi teknis resmi **Wire & Wagon v2.0.0** (Contract Kit `Lighthouse 1.4.0`).  
+Dokumentasi teknis resmi **Wire & Wagon v2.0.0**.  
 Spesifikasi interaktif lengkap (request body, parameter, 6-key response & error schema) tersedia langsung di:
 - **Swagger UI:** `http://localhost:3550/api/docs`
 - **OpenAPI 3.0.3 JSON:** `http://localhost:3550/api/docs.json`

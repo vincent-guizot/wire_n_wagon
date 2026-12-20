@@ -3,7 +3,7 @@
 const bcrypt = require('bcryptjs');
 
 const DEFAULT_USERS = [
-  // 5 Mandatory Contract Kit Users (password: 123)
+  // Default Seed Users (password: 123)
   { id: '11111111-1111-4111-8111-111111111101', username: 'vincent', email: 'vincent@owner.com', role: 'owner' },
   { id: '11111111-1111-4111-8111-111111111102', username: 'admin', email: 'admin@mail.com', role: 'admin' },
   { id: '11111111-1111-4111-8111-111111111103', username: 'tests', email: 'tests@mail.com', role: 'admin' },

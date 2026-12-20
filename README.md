@@ -1,12 +1,11 @@
 # Wire & Wagon — 1900s Logistics & Expedition Management System
 
 **Version:** 2.0.0  
-**Contract Standard:** Contract Kit (`Lighthouse 1.4.0`)  
 **Swagger API Spec:** `http://localhost:3550/api/docs` & `http://localhost:3550/api/docs.json`
 
 Selamat datang di repositori resmi **Wire & Wagon**, sebuah sistem manajemen logistik, ekspedisi, dan pengiriman kargo full-stack bertema **Revolusi Industri Era 1900-an (Telegraph & Steam-Powered Freight)**.
 
-Proyek ini menggunakan arsitektur monorepo terstandarisasi **Contract Kit (`Lighthouse 1.4.0`)** dengan 6-key response envelope (`success`, `message`, `data`, `meta`, `error`, `requestId`), header `X-Request-Id`, primary key UUID + kolom `snake_case`, PostgreSQL 17 lokal (`localhost:1000`) maupun **Neon PostgreSQL 17**, serta dokumentasi OpenAPI 3.0 lengkap.
+Proyek ini menggunakan arsitektur monorepo modular dengan format respons API terstandar (`success`, `message`, `data`, `meta`, `error`, `requestId`), header `X-Request-Id`, primary key UUID + kolom `snake_case`, PostgreSQL 17 lokal (`localhost:1000`) maupun **Neon PostgreSQL 17**, serta dokumentasi OpenAPI 3.0 lengkap.
 
 ---
 

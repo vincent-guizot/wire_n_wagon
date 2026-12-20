@@ -1,6 +1,6 @@
 # Wire & Wagon — Frontend Web Client Documentation
 
-Dokumentasi teknis antarmuka web client **`applications/ui`** untuk **Wire & Wagon** (Contract Kit `Lighthouse 1.4.0`).
+Dokumentasi teknis antarmuka web client **`applications/ui`** untuk **Wire & Wagon**.
 
 - **URL Lokal:** `http://localhost:5050`
 - **API Target:** `VITE_API_URL=http://localhost:3550/api`
@@ -12,7 +12,7 @@ Dokumentasi teknis antarmuka web client **`applications/ui`** untuk **Wire & Wag
 - **Framework:** React 18 + Vite 6
 - **Styling:** Tailwind CSS v4 (`@tailwindcss/vite` & `@import "tailwindcss";`) + tema perkamen telegraf era 1900-an
 - **Routing:** React Router DOM v6 (`createBrowserRouter` di `src/routes/`)
-- **HTTP Client:** Axios tersentralisasi di `src/services/api.js` dengan interceptor Bearer token, refresh/401 handling, dan unwrap amplop 6-key Contract Kit
+- **HTTP Client:** Axios tersentralisasi di `src/services/api.js` dengan interceptor Bearer token, refresh/401 handling, dan unwrap response envelope 6-key
 - **Ikonografi & Tipografi:** Lucide React, Cinzel, Newsreader, Courier Prime
 
 ---

@@ -1,6 +1,6 @@
 # Wire & Wagon — API Backend Documentation
 
-Dokumentasi teknis layanan backend RESTful API **`applications/api`** untuk **Wire & Wagon** (Contract Kit `Lighthouse 1.4.0`).
+Dokumentasi teknis layanan backend RESTful API **`applications/api`** untuk **Wire & Wagon**.
 
 - **Base URL Lokal:** `http://localhost:3550/api`
 - **Swagger UI:** `http://localhost:3550/api/docs`
@@ -73,7 +73,7 @@ applications/api/
 
 ## 📦 Kontrak Respons 6-Key Envelope
 
-Setiap respons sukses maupun error mengikuti amplop standar Contract Kit dengan header `X-Request-Id`:
+Setiap respons sukses maupun error mengikuti format envelope 6-key standar dengan header `X-Request-Id`:
 
 ```json
 {
