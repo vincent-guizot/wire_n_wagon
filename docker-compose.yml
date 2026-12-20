@@ -9,7 +9,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
       POSTGRES_DB: wire_n_wagon_dev
     ports:
-      - "${PORT_DB:-2350}:5432"
+      - "${PORT_DB:-1000}:5432"
     volumes:
       - wire_wagon_pgdata:/var/lib/postgresql/data
     healthcheck:

@@ -28,8 +28,8 @@ if (rawUrl) {
 } else {
   dbName = process.env.DB_NAME || `wire_n_wagon_${nodeEnv}`;
   adminConfig = {
-    host: process.env.DB_HOST || '127.0.0.1',
-    port: Number(process.env.DB_PORT || 2350),
+    host: process.env.DB_HOST || 'localhost',
+    port: Number(process.env.DB_PORT || 1000),
     user: process.env.DB_USERNAME || 'postgres',
     password: process.env.DB_PASSWORD || 'admin',
     database: 'postgres',

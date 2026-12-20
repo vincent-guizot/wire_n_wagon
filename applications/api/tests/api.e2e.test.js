@@ -1,5 +1,5 @@
 process.env.NODE_ENV = 'test';
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgresql://postgres:admin@127.0.0.1:5432/wire_n_wagon_test';
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgresql://postgres:admin@localhost:1000/wire_n_wagon_test';
 process.env.DIRECT_URL = process.env.DATABASE_URL;
 process.env.JWT_SECRET = 'wire-n-wagon-e2e-test-secret-key-32chars';
 
