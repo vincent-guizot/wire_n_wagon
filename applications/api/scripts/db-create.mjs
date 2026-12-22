@@ -1,50 +1,40 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import dotenv from 'dotenv';
+import { createRequire } from 'node:module';
 import pg from 'pg';
 
-const root = path.resolve(process.cwd());
-const nodeEnv = process.env.NODE_ENV || 'development';
-const envFiles = nodeEnv === 'test' ? ['.env.test'] : ['.env.local', `.env.${nodeEnv}`, '.env'];
-for (const filename of envFiles) {
-  const full = path.join(root, filename);
-  if (fs.existsSync(full)) dotenv.config({ path: full, override: false });
-}
+const require = createRequire(import.meta.url);
+const allConfig = require('../config/config.cjs');
 
-const rawUrl = process.env.DIRECT_URL || process.env.DATABASE_URL || '';
-if (process.env.SKIP_DB_CREATE === 'true' || /\.neon\.tech/i.test(rawUrl) || process.env.DB_DIALECT === 'sqlite') {
-  console.log('[db:create] Skipped (Neon cloud or SQLite detected).');
+const nodeEnv = process.env.NODE_ENV || 'development';
+if (process.env.DB_DIALECT === 'sqlite') {
+  console.log('[db:create] Skipped (SQLite detected).');
   process.exit(0);
 }
 
-let dbName;
-let adminConfig;
-if (rawUrl) {
-  const parsed = new URL(rawUrl);
-  dbName = parsed.pathname.replace(/^\//, '');
-  const adminUrl = new URL(rawUrl);
-  adminUrl.pathname = '/postgres';
-  adminConfig = { connectionString: adminUrl.toString() };
-} else {
-  dbName = process.env.DB_NAME || `wire_n_wagon_${nodeEnv}`;
-  adminConfig = {
-    host: process.env.DB_HOST || 'localhost',
-    port: Number(process.env.DB_PORT || 1000),
-    user: process.env.DB_USERNAME || 'postgres',
-    password: process.env.DB_PASSWORD || 'admin',
-    database: 'postgres',
-  };
+const cfg = allConfig.resolvePostgresConfig({ mode: 'cli', envName: nodeEnv });
+
+if (process.env.SKIP_DB_CREATE === 'true' || cfg.isNeon) {
+  const reason = cfg.isNeon ? 'Neon cloud PostgreSQL detected' : 'SKIP_DB_CREATE=true';
+  console.log(`[db:create] Skipped (${reason}). Using database "${cfg.database}".`);
+  process.exit(0);
 }
 
-const client = new pg.Client(adminConfig);
+const client = new pg.Client({
+  host: cfg.host,
+  port: cfg.port,
+  user: cfg.username,
+  password: cfg.password,
+  database: 'postgres',
+  ...(cfg.dialectOptions?.ssl ? { ssl: { rejectUnauthorized: false } } : {}),
+});
+
 await client.connect();
 try {
-  const exists = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [dbName]);
+  const exists = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [cfg.database]);
   if (exists.rowCount === 0) {
-    await client.query(`CREATE DATABASE "${dbName.replace(/"/g, '""')}"`);
-    console.log(`[db:create] Created database "${dbName}".`);
+    await client.query(`CREATE DATABASE "${String(cfg.database).replace(/"/g, '""')}"`);
+    console.log(`[db:create] Created database "${cfg.database}" on ${cfg.host}:${cfg.port}.`);
   } else {
-    console.log(`[db:create] Database "${dbName}" already exists.`);
+    console.log(`[db:create] Database "${cfg.database}" already exists on ${cfg.host}:${cfg.port}.`);
   }
 } finally {
   await client.end();
