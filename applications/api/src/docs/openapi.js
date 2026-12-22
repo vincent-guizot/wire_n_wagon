@@ -9,7 +9,7 @@ const envelope = (data, { message = 'Request processed successfully', meta } = {
     data,
     meta: meta || { type: 'object', nullable: true, example: null },
     error: { type: 'object', nullable: true, example: null },
-    requestId: { type: 'string', format: 'uuid', example: '9c3f1f6a-8c2d-4c87-a088-58cb85a31099' },
+    requestId: { type: 'string', nullable: true, example: 'req_9c3f1f6a-8c2d-4c87-a088-58cb85a31099' },
   },
 });
 
@@ -118,11 +118,28 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
                 'FORBIDDEN',
                 'NOT_FOUND',
                 'CONFLICT',
-                'INTERNAL_SERVER_ERROR',
+                'PAYLOAD_TOO_LARGE',
+                'UNPROCESSABLE',
+                'RATE_LIMITED',
+                'INTERNAL_ERROR',
               ],
               example: 'VALIDATION_ERROR',
             },
-            details: { type: 'array', items: { type: 'object' }, nullable: true },
+            details: {
+              type: 'array',
+              items: {
+                oneOf: [
+                  {
+                    type: 'object',
+                    properties: {
+                      path: { type: 'string' },
+                      message: { type: 'string' },
+                    },
+                  },
+                  { type: 'string' },
+                ],
+              },
+            },
           },
         },
         ErrorEnvelope: {
@@ -134,7 +151,7 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
             data: { nullable: true, example: null },
             meta: { nullable: true, example: null },
             error: { $ref: '#/components/schemas/Error' },
-            requestId: { type: 'string', format: 'uuid', example: '9c3f1f6a-8c2d-4c87-a088-58cb85a31099' },
+            requestId: { type: 'string', nullable: true, example: 'req_9c3f1f6a-8c2d-4c87-a088-58cb85a31099' },
           },
         },
         Pagination: {
@@ -174,7 +191,16 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
           properties: {
             accessToken: { type: 'string', example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' },
             refreshToken: { type: 'string', example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' },
+            expiresIn: { type: 'integer', example: 900, description: 'Access token TTL in seconds' },
             user: { $ref: '#/components/schemas/User' },
+          },
+        },
+        RefreshResponse: {
+          type: 'object',
+          required: ['accessToken', 'expiresIn'],
+          properties: {
+            accessToken: { type: 'string', example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' },
+            expiresIn: { type: 'integer', example: 900, description: 'Access token TTL in seconds' },
           },
         },
         RegisterRequest: {
@@ -190,7 +216,7 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
           type: 'object',
           required: ['password'],
           properties: {
-            email: { type: 'string', format: 'email', example: 'vincent@owner.com' },
+            email: { type: 'string', example: 'vincent@owner.com', description: 'Email address or username' },
             username: { type: 'string', example: 'vincent_owner', description: 'Optional alternative to email' },
             password: { type: 'string', example: '123' },
           },
@@ -210,6 +236,29 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
             email: { type: 'string', format: 'email', example: 'courier2@mail.com' },
             password: { type: 'string', minLength: 3, maxLength: 100, example: '123' },
             role: { type: 'string', enum: ALL_ROLES, example: 'courier' },
+          },
+        },
+        VehicleBrief: {
+          type: 'object',
+          nullable: true,
+          properties: {
+            id: { type: 'string', format: 'uuid', example: '22222222-2222-4222-8222-222222222201' },
+            name: { type: 'string', example: 'Iron Horse Express #04' },
+            type: { type: 'string', example: 'Steam Train' },
+            capacityKg: { type: 'integer', example: 2500 },
+            costPerKm: { type: 'integer', example: 1500 },
+            isAvailable: { type: 'boolean', example: true },
+          },
+        },
+        PublicVehicleBrief: {
+          type: 'object',
+          nullable: true,
+          properties: {
+            id: { type: 'string', format: 'uuid', example: '22222222-2222-4222-8222-222222222201' },
+            name: { type: 'string', example: 'Iron Horse Express #04' },
+            type: { type: 'string', example: 'Steam Train' },
+            capacityKg: { type: 'integer', example: 2500 },
+            costPerKm: { type: 'integer', example: 1500 },
           },
         },
         Vehicle: {
@@ -275,7 +324,7 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
             courier: { $ref: '#/components/schemas/UserBrief' },
             supervisor: { $ref: '#/components/schemas/UserBrief' },
             manager: { $ref: '#/components/schemas/UserBrief' },
-            vehicle: { $ref: '#/components/schemas/Vehicle' },
+            vehicle: { $ref: '#/components/schemas/VehicleBrief' },
             createdAt: { type: 'string', format: 'date-time' },
             updatedAt: { type: 'string', format: 'date-time' },
           },
@@ -283,14 +332,25 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
         PublicWaybill: {
           type: 'object',
           properties: {
+            id: { type: 'string', format: 'uuid' },
             receiptNumber: { type: 'string', example: 'WW-1900-100001' },
             origin: { type: 'string', example: 'Batavia Central Depot' },
             destination: { type: 'string', example: 'Soerabaja Port Station' },
             routeType: { type: 'string', enum: ROUTE_TYPES, example: 'in_city' },
             itemName: { type: 'string', example: 'Ceylon Tea Crates' },
             weightKg: { type: 'integer', example: 120 },
+            price: { type: 'integer', example: 45000 },
+            isPaid: { type: 'boolean', example: true },
+            isCourierAcc: { type: 'boolean', example: false },
+            courierProofUrl: { type: 'string', nullable: true, example: 'https://proof.example/courier.jpg' },
+            isClientAcc: { type: 'boolean', example: false },
+            clientProofUrl: { type: 'string', nullable: true, example: 'https://proof.example/client.jpg' },
+            isSupervisorAcc: { type: 'boolean', example: false },
+            isManagerFinalAcc: { type: 'boolean', example: false },
             status: { type: 'string', enum: Object.values(ORDER_STATUS), example: 'On_Delivery' },
-            vehicleName: { type: 'string', nullable: true, example: 'Iron Horse Express #04' },
+            issueNotes: { type: 'string', nullable: true },
+            vehicle: { $ref: '#/components/schemas/PublicVehicleBrief' },
+            createdAt: { type: 'string', format: 'date-time' },
             updatedAt: { type: 'string', format: 'date-time' },
           },
         },
@@ -462,10 +522,11 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
         ActivityItem: {
           type: 'object',
           properties: {
-            id: { type: 'string', format: 'uuid' },
-            type: { type: 'string', example: 'ORDER' },
-            title: { type: 'string', example: 'Order WW-1900-100001' },
-            status: { type: 'string', example: 'Completed' },
+            id: { type: 'string', example: 'order-33333333-3333-4333-8333-333333333301' },
+            type: { type: 'string', example: 'ORDER_COMPLETED' },
+            entity: { type: 'string', enum: ['Order', 'Vehicle'], example: 'Order' },
+            title: { type: 'string', example: 'WW-1900-100001 — Ceylon Tea Crates' },
+            description: { type: 'string', example: 'Batavia Central Depot -> Soerabaja Port Station (Completed)' },
             application: { type: 'string', example: name },
             createdAt: { type: 'string', format: 'date-time' },
           },
@@ -544,7 +605,7 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
           summary: 'Refresh access token using valid refreshToken',
           requestBody: jsonBody('RefreshRequest'),
           responses: {
-            200: ok('Refreshed access token', { $ref: '#/components/schemas/AuthSession' }, { message: 'Token refreshed successfully' }),
+            200: ok('Refreshed access token', { $ref: '#/components/schemas/RefreshResponse' }, { message: 'Token refreshed successfully' }),
             ...err([400, 401]),
           },
         },
@@ -556,14 +617,14 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
           security: secured,
           responses: {
             200: ok('User profile', { $ref: '#/components/schemas/User' }),
-            ...err([401]),
+            ...err([401, 404]),
           },
         },
       },
       '/users': {
         get: {
           tags: ['Users'],
-          summary: 'List users (paginated, filterable by role)',
+          summary: 'List users (owner, manager, supervisor; paginated, filterable by role)',
           security: secured,
           parameters: [
             ...listParams,
@@ -571,12 +632,12 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
           ],
           responses: {
             200: ok('Paginated users list', { type: 'array', items: { $ref: '#/components/schemas/User' } }, { meta: paginatedMeta }),
-            ...err([401, 403]),
+            ...err([400, 401, 403]),
           },
         },
         post: {
           tags: ['Users'],
-          summary: 'Create user or staff account (owner, admin)',
+          summary: 'Create user or staff account (owner, manager)',
           security: secured,
           requestBody: jsonBody('CreateUserRequest'),
           responses: {
@@ -592,7 +653,7 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
           security: secured,
           parameters: idParam,
           responses: {
-            200: ok('User deleted', { nullable: true, example: null }, { message: 'User deleted successfully' }),
+            200: ok('User deleted', { nullable: true, example: null }, { message: 'Deleted' }),
             ...err([400, 401, 403, 404]),
           },
         },
@@ -607,6 +668,7 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
           ],
           responses: {
             200: ok('Paginated vehicles list', { type: 'array', items: { $ref: '#/components/schemas/Vehicle' } }, { meta: paginatedMeta }),
+            ...err([400]),
           },
         },
         post: {
@@ -638,8 +700,8 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
           security: secured,
           parameters: idParam,
           responses: {
-            200: ok('Vehicle deleted', { nullable: true, example: null }, { message: 'Vehicle deleted successfully' }),
-            ...err([401, 403, 404]),
+            200: ok('Vehicle deleted', { nullable: true, example: null }, { message: 'Deleted' }),
+            ...err([400, 401, 403, 404, 409]),
           },
         },
       },
@@ -665,7 +727,7 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
           ],
           responses: {
             200: ok('Paginated orders list', { type: 'array', items: { $ref: '#/components/schemas/Order' } }, { meta: paginatedMeta }),
-            ...err([401]),
+            ...err([400, 401]),
           },
         },
         post: {
@@ -687,7 +749,7 @@ export function buildOpenApi({ name = 'Wire & Wagon', version = '2.0.0' } = {}) 
           parameters: idParam,
           responses: {
             200: ok('Order details', { $ref: '#/components/schemas/Order' }),
-            ...err([401, 403, 404]),
+            ...err([400, 401, 403, 404]),
           },
         },
       },
